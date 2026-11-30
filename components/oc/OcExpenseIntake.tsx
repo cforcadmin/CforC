@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { notifyFinanceChanged } from '@/lib/ocFinanceEvents'
 import { detectStatementMonths, formatMonthEl } from '@/lib/bankStatement'
+import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
 
 /**
  * Β. ΕΞΟΔΑ — παραστατικά του μήνα από το Drive → λίστα ελέγχου.
@@ -164,6 +165,14 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
         // Προμηθευτής με αυτόματη χρέωση (τραπεζικά έξοδα, κάρτα):
         // πληρωμή την ίδια μέρα με την έκδοση, ακόμη κι αν δεν βρέθηκε κίνηση
         const auto = !!r.suggestion.autoPaid
+        /**
+         * ΕΞΟΔΟΛΟΓΙΟ ΠΟΥ ΕΚΛΕΙΣΕ ΣΤΑ 0: μπαίνει στον μήνα, αλλά ΔΕΝ είναι
+         * ανεξόφλητο — απλώς δεν έφυγαν χρήματα. Καμία χρέωση δεν υπάρχει
+         * στην τράπεζα, οπότε το ταίριασμα δεν θα βρει ποτέ κίνηση και η
+         * γραμμή θα καθόταν για πάντα στα «ανεξόφλητα», κρατώντας τον μήνα
+         * ανοιχτό. Ο τρόπος «Συμψηφισμός» υπάρχει ήδη και λέει την αλήθεια.
+         */
+        const settledZero = amount === 0 && isExpenseClaimSupplier(r.parsed.supplierHint)
         init[r.fileId] = {
           include: !r.existing || r.existing.hasFile === false,
           aa: r.existing?.aa || `${monthIdx}.${r.existing ? '' : seq++}`,
@@ -179,8 +188,8 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
           // την πετούσε και το ζητούμενο χανόταν από τη γραμμή του μήνα.
           withholding: r.parsed.withholding != null && r.parsed.withholding !== 0 ? String(r.parsed.withholding) : '',
           payable: amount !== null ? String(amount) : '',
-          paymentMethod: bank || auto ? 'bank' : 'unpaid',
-          paymentDate: bank?.date || (auto ? (r.parsed.issueDate || '') : ''),
+          paymentMethod: settledZero ? 'offset' : bank || auto ? 'bank' : 'unpaid',
+          paymentDate: settledZero ? (r.parsed.issueDate || '') : bank?.date || (auto ? (r.parsed.issueDate || '') : ''),
           txnId: bank?.txnId || '',
           // Ο λόγος της διαφοράς έρχεται από το εξοδολόγιο — δεν ξαναγράφεται
           notes: r.suggestion.claimNote || '',
