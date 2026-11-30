@@ -351,7 +351,9 @@ export default function OcExpenseClaims() {
                     // Το πάνω όριο ΕΦΥΓΕ από το `valid`: η υπερπληρωμή είναι
                     // σπάνια αλλά υπαρκτή, και μπλοκαρισμένη θα σήμαινε ότι ο/η
                     // Financer καταχωρεί ψέματα για να περάσει η οθόνη.
-                    const valid = Number.isFinite(amt) && amt > 0
+                    // Το ΜΗΔΕΝ είναι έγκυρο: εξοδολόγιο που κλείνει χωρίς να
+                    // φύγουν χρήματα. Μόνο το αρνητικό και το άδειο μένουν έξω.
+                    const valid = Number.isFinite(amt) && amt >= 0
                     const partial = valid && amt < c.payable - 0.004
                     const over = valid && amt > c.payable + 0.004
                     return (
@@ -376,7 +378,7 @@ export default function OcExpenseClaims() {
                         </div>
                         {!valid && (
                           <p className="text-xs text-red-600 dark:text-red-400 mt-1.5">
-                            Γράψε ποσό μεγαλύτερο από 0.
+                            Γράψε ποσό — 0 ή μεγαλύτερο.
                           </p>
                         )}
                         {/* Υπερπληρωμή: ΠΡΟΕΙΔΟΠΟΙΗΣΗ, όχι φράγμα. Το κουμπί
@@ -409,7 +411,9 @@ export default function OcExpenseClaims() {
                             className={`text-white font-bold rounded-full px-5 py-2 text-sm transition-colors disabled:opacity-50 ${
                               over ? 'bg-amber-600 hover:bg-amber-700' : 'bg-coral hover:bg-coral/90'
                             }`}>
-                            {busy === c.id ? 'Καταχώρηση…' : partial || over ? `Πληρώθηκε ${money(amt)} € + email` : 'Πληρώθηκε ολόκληρο + email'}
+                            {busy === c.id ? 'Καταχώρηση…'
+                              : amt === 0 ? 'Κλείσιμο χωρίς πληρωμή + email'
+                                : partial || over ? `Πληρώθηκε ${money(amt)} € + email` : 'Πληρώθηκε ολόκληρο + email'}
                           </button>
                           <button type="button" onClick={() => setConfirmPay(null)} disabled={busy === c.id}
                             className="rounded-full border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm text-charcoal dark:text-gray-200 disabled:opacity-50">

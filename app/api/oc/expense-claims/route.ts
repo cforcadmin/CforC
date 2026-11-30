@@ -4,6 +4,7 @@ import { verifyToken } from '@/lib/auth'
 import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { pendingClaims, pendingTotal, daysSince } from '@/lib/expenseClaimReminders'
+import { paidAmountOf } from '@/lib/expenseClaims'
 import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, expenseClaimPaidEmailHtml, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { reArchiveExpenseClaim } from '@/lib/expenseClaimReArchive'
@@ -107,8 +108,8 @@ export async function GET() {
   const prev = new Date(Date.UTC(y, mo - 2, 15))
   const lastMonth = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`
 
-  // Τι κατατέθηκε: το PaidAmount όταν υπάρχει, αλλιώς όσο ζητούσε το εξοδολόγιο
-  const paidOf = (c: any): number => (c.PaidAmount != null && Number(c.PaidAmount) > 0 ? Number(c.PaidAmount) : Number(c.Payable) || 0)
+  // Τι κατατέθηκε: κοινό με τη σελίδα του μέλους — βλ. paidAmountOf
+  const paidOf = paidAmountOf
   const brief = (c: any) => ({
     id: c.documentId, claimNumber: c.ClaimNumber, memberName: c.MemberName,
     payable: Number(c.Payable) || 0, submittedAt: c.SubmittedAt, paidAt: c.PaidAt || null,
@@ -211,7 +212,11 @@ export async function POST(request: NextRequest) {
   let paidAmount = payable
   if (rawAmount !== undefined && rawAmount !== null && String(rawAmount).trim() !== '') {
     const n = Number(String(rawAmount).replace(',', '.'))
-    if (!Number.isFinite(n) || n <= 0) {
+    // ΤΟ ΜΗΔΕΝ ΕΠΙΤΡΕΠΕΤΑΙ: εξοδολόγιο που κλείνει χωρίς να φύγουν χρήματα
+    // (η προκαταβολή κάλυπτε τα πάντα, ή δεν αναγνωρίστηκε κανένα έξοδο).
+    // Χωρίς αυτό ο/η Financer δεν είχε τρόπο να το κλείσει — έμενε ανοιχτό
+    // και οι υπενθυμίσεις συνέχιζαν. Αρνητικό εξακολουθεί να μη σημαίνει τίποτα.
+    if (!Number.isFinite(n) || n < 0) {
       return NextResponse.json({ error: 'Μη έγκυρο ποσό πληρωμής' }, { status: 400 })
     }
     paidAmount = Math.round(n * 100) / 100

@@ -551,3 +551,26 @@ export function buildClaimPdfName(opts: {
     : money(opts.payable)
   return `ΕΞΟΔΟΛΟΓΙΟ ${clean(opts.memberName)}_${opts.claimNumber}_${d}-${m}-${y}_${amount}.pdf`
 }
+
+/**
+ * ΤΙ ΚΑΤΑΤΕΘΗΚΕ ΣΤ' ΑΛΗΘΕΙΑ — μία πηγή, όχι μία ανά οθόνη.
+ *
+ * Το PaidAmount γράφεται μόνο όταν το ποσό ΔΙΑΦΕΡΕΙ από το Payable· όταν
+ * λείπει, πληρώθηκε ολόκληρο και η απάντηση είναι το Payable.
+ *
+ * Η ΠΑΓΙΔΑ ΕΙΝΑΙ ΤΟ ΜΗΔΕΝ: ο έλεγχος ήταν `> 0`, οπότε ένα αποθηκευμένο
+ * 0 έπεφτε στην εφεδρική τιμή και εμφανιζόταν ως ΟΛΟΚΛΗΡΟ το εξοδολόγιο —
+ * και στο OC και στη σελίδα του ίδιου του μέλους. Μηδέν είναι ΤΙΜΗ, όχι
+ * απουσία τιμής· μόνο το `null` είναι απουσία.
+ *
+ * Ζούσε σε δύο αντίγραφα (OC και «τα εξοδολόγιά μου») με πανομοιότυπο
+ * κείμενο. Εδώ είναι ένα: η επόμενη διόρθωση δεν μπορεί να πιάσει το ένα
+ * και να ξεχάσει το άλλο.
+ */
+export function paidAmountOf(c: { PaidAmount?: unknown; Payable?: unknown }): number {
+  const stored = Number(c.PaidAmount)
+  if (c.PaidAmount !== null && c.PaidAmount !== undefined && c.PaidAmount !== '' && Number.isFinite(stored) && stored >= 0) {
+    return stored
+  }
+  return Number(c.Payable) || 0
+}

@@ -152,11 +152,16 @@ describe('υπερπληρωμή — η κλειδαριά και το κλει�
     expect(opts.differenceNote).toBe('Τραπεζικά έξοδα.')
   })
 
-  it('το allowOver δεν νομιμοποιεί άκυρο ποσό', async () => {
+  it('το allowOver δεν νομιμοποιεί άκυρο ποσό — αρνητικό ή μη-αριθμός', async () => {
     const puts = strapiWith()
-    expect((await pay({ amount: 0, allowOver: true })).status).toBe(400)
     expect((await pay({ amount: -5, allowOver: true })).status).toBe(400)
     expect((await pay({ amount: 'όχι αριθμός', allowOver: true })).status).toBe(400)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('αρνητικό ποσό απορρίπτεται ακόμη κι ως «μερική»', async () => {
+    const puts = strapiWith()
+    expect((await pay({ amount: -1 })).status).toBe(400)
     expect(puts).toHaveLength(0)
   })
 
@@ -165,5 +170,34 @@ describe('υπερπληρωμή — η κλειδαριά και το κλει�
     const r = await pay({ amount: 68.8, allowOver: true })
     expect(r.json.alreadyPaid).toBe(true)
     expect(puts).toHaveLength(0)
+  })
+})
+
+/**
+ * ΚΛΕΙΣΙΜΟ ΧΩΡΙΣ ΠΛΗΡΩΜΗ. Η προκαταβολή κάλυπτε τα πάντα, ή δεν
+ * αναγνωρίστηκε κανένα έξοδο: το εξοδολόγιο πρέπει να κλείνει, αλλιώς μένει
+ * ανοιχτό και οι υπενθυμίσεις συνεχίζουν για χρήματα που δεν οφείλονται.
+ */
+describe('μηδενική πληρωμή', () => {
+  it('το 0 γίνεται δεκτό και ΑΠΟΘΗΚΕΥΕΤΑΙ ως 0 — όχι ως «ολόκληρο»', async () => {
+    const puts = strapiWith()
+    const r = await pay({ amount: 0, note: 'Η προκαταβολή κάλυψε όλα τα έξοδα.' })
+    expect(r.status).toBe(200)
+    expect(r.json.paidAmount).toBe(0)
+    expect(r.json.partial).toBe(true)
+    expect(r.json.over).toBe(false)
+    // Αν έλειπε, το paidAmountOf θα γύριζε 40 και ο μήνας θα μετρούσε 40 € που δεν έφυγαν
+    expect(puts[0]).toHaveProperty('PaidAmount', 0)
+    expect(puts[0].State).toBe('paid')
+  })
+
+  it('το email του μηδενός λέει το πραγματικό ποσό και τον λόγο', async () => {
+    strapiWith()
+    await pay({ amount: 0, note: 'Η προκαταβολή κάλυψε όλα τα έξοδα.' })
+    const opts = expenseClaimPaidEmailHtml.mock.calls[0][0]
+    expect(opts.payable).toContain('0,00')
+    expect(opts.claimed).toContain('40,00')
+    expect(opts.overpaid).toBe(false)
+    expect(opts.differenceNote).toBe('Η προκαταβολή κάλυψε όλα τα έξοδα.')
   })
 })

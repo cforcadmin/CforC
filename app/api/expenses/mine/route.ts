@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { paidAmountOf } from '@/lib/expenseClaims'
 
 /**
  * Τα εξοδολόγια ΤΟΥ μέλους που ρωτάει — κανενός άλλου.
@@ -47,8 +48,8 @@ export async function GET() {
       payable: Number(c.Payable) || 0,
       state: c.State,
       paidAt: c.PaidAt || null,
-      // Τι κατατέθηκε — διαφέρει από το payable μόνο σε μερική πληρωμή
-      paidAmount: c.State === 'paid' ? (c.PaidAmount != null && Number(c.PaidAmount) > 0 ? Number(c.PaidAmount) : Number(c.Payable) || 0) : null,
+      // Τι κατατέθηκε — κοινό με το OC, βλ. paidAmountOf
+      paidAmount: c.State === 'paid' ? paidAmountOf(c) : null,
       paymentNote: c.State === 'paid' ? (c.PaymentNote || null) : null,
       lines: Array.isArray(c.Lines) ? c.Lines.length : 0,
       pdfUrl: c.PdfUrl || null,

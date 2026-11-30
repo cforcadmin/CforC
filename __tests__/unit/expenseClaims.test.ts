@@ -1,6 +1,6 @@
 import {
   computeTotals, eventDays, ibanLooksValid, normaliseIban, validateClaim, validateClaimDetail,
-  buildAttachmentName, buildClaimPdfName, formatClaimNumber, receiptSpec,
+  buildAttachmentName, buildClaimPdfName, formatClaimNumber, receiptSpec, paidAmountOf,
   buildReturnLegs, allLegs, missingTravelLines, TRAVEL_MODES, RECEIPT_TYPES,
   type ClaimLine, eventFromSlug, claimWindowOpen, claimWindow, banSeatNote, MIDTERM_2026 } from '@/lib/expenseClaims'
 
@@ -375,5 +375,34 @@ describe('validateClaimDetail — θέση του σφάλματος', () => {
   })
   it('validateClaim = μόνο το μήνυμα', () => {
     expect(validateClaim(claim({ lines: [line(), line({ date: '' })] }) as any)).toBe(validateClaimDetail(claim({ lines: [line(), line({ date: '' })] }) as any)!.message)
+  })
+})
+
+/**
+ * ΤΙ ΚΑΤΑΤΕΘΗΚΕ. Το μηδέν είναι ΤΙΜΗ, όχι απουσία τιμής — ο παλιός έλεγχος
+ * `> 0` το έριχνε στην εφεδρική και εμφάνιζε ΟΛΟΚΛΗΡΟ το εξοδολόγιο σαν να
+ * πληρώθηκε. Το ίδιο λάθος ζούσε σε δύο αρχεία· τώρα ελέγχεται μία φορά.
+ */
+describe('εξοδολόγια — τι κατατέθηκε', () => {
+  it('χωρίς PaidAmount απαντά το Payable — πληρώθηκε ολόκληρο', () => {
+    expect(paidAmountOf({ Payable: 40 })).toBe(40)
+    expect(paidAmountOf({ PaidAmount: null, Payable: 40 })).toBe(40)
+    expect(paidAmountOf({ PaidAmount: '', Payable: 40 })).toBe(40)
+  })
+
+  it('ΜΗΔΕΝ σημαίνει μηδέν, όχι «ολόκληρο»', () => {
+    expect(paidAmountOf({ PaidAmount: 0, Payable: 40 })).toBe(0)
+    expect(paidAmountOf({ PaidAmount: '0', Payable: 40 })).toBe(0)
+  })
+
+  it('μερική και υπερπληρωμή περνούν αυτούσιες', () => {
+    expect(paidAmountOf({ PaidAmount: 25, Payable: 40 })).toBe(25)
+    expect(paidAmountOf({ PaidAmount: 68.8, Payable: 40 })).toBe(68.8)
+  })
+
+  it('σκουπίδια πέφτουν στο Payable αντί να γίνουν NaN στην οθόνη', () => {
+    expect(paidAmountOf({ PaidAmount: 'όχι αριθμός', Payable: 40 })).toBe(40)
+    expect(paidAmountOf({ PaidAmount: -5, Payable: 40 })).toBe(40)
+    expect(paidAmountOf({})).toBe(0)
   })
 })
