@@ -3021,13 +3021,24 @@ export function expenseClaimPaidEmailHtml(opts: {
   // Η φράση ακολουθεί την ΚΑΤΕΥΘΥΝΣΗ: «μικρότερο» σε μερική πληρωμή,
   // «μεγαλύτερο» στη σπάνια υπερπληρωμή. Ένα email που λέει «μικρότερο» για
   // ποσό που είναι μεγαλύτερο στέλνει το μέλος να ψάξει λάθος που δεν έγινε.
-  const difference = opts.claimed
-    ? `<p style="margin:0 0 14px 0;"><strong>Το ποσό που κατατέθηκε είναι ${
-        opts.overpaid ? 'μεγαλύτερο' : 'μικρότερο'
-      }</strong> από το ποσό του εξοδολογίου (${escapeHtml(opts.claimed)}).${
-        opts.differenceNote ? ` ${escapeHtml(opts.differenceNote)}` : ''
+  // Όταν ΔΕΝ έγινε κατάθεση, η σύγκριση ποσών δεν λέει τίποτα χρήσιμο: το
+  // μέλος δεν θέλει να μάθει πόσο λιγότερο πήρε, θέλει να μάθει ΓΙΑΤΙ δεν
+  // πήρε. Τη θέση της παίρνει η αιτιολόγηση του Ταμία — ο ίδιος ήδη
+  // υπάρχων «λόγος», ανεβασμένος σε δική του ενότητα με τίτλο.
+  const difference = opts.noPayment
+    ? `<p style="margin:0 0 6px 0;font-weight:bold;">Γιατί δεν έγινε κατάθεση</p>
+      <p style="margin:0 0 20px 0;">${
+        opts.differenceNote
+          ? escapeHtml(opts.differenceNote)
+          : `Ο λόγος δεν καταγράφηκε. Γράψε στο <a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a> και θα σου εξηγηθεί.`
       }</p>`
-    : ''
+    : opts.claimed
+      ? `<p style="margin:0 0 14px 0;"><strong>Το ποσό που κατατέθηκε είναι ${
+          opts.overpaid ? 'μεγαλύτερο' : 'μικρότερο'
+        }</strong> από το ποσό του εξοδολογίου (${escapeHtml(opts.claimed)}).${
+          opts.differenceNote ? ` ${escapeHtml(opts.differenceNote)}` : ''
+        }</p>`
+      : ''
   const html = `<!DOCTYPE html>
 <html lang="el">
 <head>
@@ -3072,7 +3083,7 @@ export function expenseClaimPaidEmailHtml(opts: {
         <tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;">
           <div style="font-size:12px;letter-spacing:1.2px;color:#FF8B6A;font-weight:bold;">ΠΟΣΟ</div>
           <div style="font-size:26px;line-height:34px;color:#2D2D2D;font-weight:bold;">${escapeHtml(opts.payable)}</div>
-          ${opts.claimed ? `<div style="font-size:14px;line-height:22px;color:#C9552F;font-weight:bold;margin-top:2px;">αντί για ${escapeHtml(opts.claimed)} του εξοδολογίου</div>` : ''}
+          ${opts.claimed && !opts.noPayment ? `<div style="font-size:14px;line-height:22px;color:#C9552F;font-weight:bold;margin-top:2px;">αντί για ${escapeHtml(opts.claimed)} του εξοδολογίου</div>` : ''}
           ${opts.noPayment ? '' : `<div style="font-size:14px;line-height:22px;color:#5A5A5A;margin-top:6px;">
             προς ${escapeHtml(opts.accountHolder)}${opts.bankName ? ` · ${escapeHtml(opts.bankName)}` : ''} · λογαριασμός που λήγει σε ${escapeHtml(opts.ibanTail)}
           </div>`}

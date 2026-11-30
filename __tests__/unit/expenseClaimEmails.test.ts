@@ -166,8 +166,38 @@ describe('εξοδολόγιο που έκλεισε χωρίς πληρωμή',
     expect(html).toContain('χωρίς να γίνει κατάθεση')
     expect(html).toContain('Δεν χρειάζεται να κάνεις κάτι')
     expect(html).toContain('δεν θα λάβεις άλλες υπενθυμίσεις')
-    expect(html).toContain('Η προκαταβολή κάλυψε όλα τα έξοδα.')
     expect(html).toContain('finance@cultureforchange.net')
+  })
+
+  /**
+   * Η σύγκριση ποσών ΔΕΝ βοηθά εδώ: το μέλος δεν θέλει να μάθει πόσο
+   * λιγότερο πήρε, θέλει να μάθει ΓΙΑΤΙ δεν πήρε.
+   */
+  it('ΚΑΜΙΑ σύγκριση ποσών — ούτε «αντί για», ούτε «μικρότερο»', () => {
+    const { html } = expenseClaimPaidEmailHtml(zero)
+    expect(html).not.toContain('αντί για')
+    expect(html).not.toContain('μικρότερο')
+    expect(html).not.toContain('40,00 €')
+  })
+
+  it('η αιτιολόγηση του Ταμία γίνεται δική της ενότητα', () => {
+    const { html } = expenseClaimPaidEmailHtml(zero)
+    expect(html).toContain('Γιατί δεν έγινε κατάθεση')
+    expect(html).toContain('Η προκαταβολή κάλυψε όλα τα έξοδα.')
+  })
+
+  it('χωρίς αιτιολόγηση η ενότητα δεν μένει κενή — στέλνει στο finance@', () => {
+    const { html } = expenseClaimPaidEmailHtml({ ...zero, differenceNote: null })
+    expect(html).toContain('Γιατί δεν έγινε κατάθεση')
+    expect(html).toContain('Ο λόγος δεν καταγράφηκε')
+    expect(html).not.toContain('undefined')
+    expect(html).not.toContain('null')
+  })
+
+  it('η αιτιολόγηση περνά από escaping και εδώ', () => {
+    const { html } = expenseClaimPaidEmailHtml({ ...zero, differenceNote: '<b>x</b> & y' })
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; y')
+    expect(html).not.toContain('<b>x</b>')
   })
 
   it('δεν αναφέρει τραπεζικό λογαριασμό — δεν στάλθηκε τίποτα εκεί', () => {
