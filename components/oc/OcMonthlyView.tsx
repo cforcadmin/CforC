@@ -3,6 +3,7 @@
 import { useColumnWidths } from '@/components/oc/useColumnWidths'
 import { useCallback, useEffect, useState } from 'react'
 import { FINANCE_CHANGED } from '@/lib/ocFinanceEvents'
+import { monthLabel, shiftMonth as shiftMonthBy } from '@/lib/ocMonths'
 
 /**
  * «Μηνιαία εικόνα» εσόδων ΚΑΙ εξόδων — ό,τι θα δει το λογιστήριο:
@@ -83,14 +84,6 @@ interface MonthData {
 }
 
 const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`
-const MONTH_NAMES = ['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος',
-  'Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος']
-
-function monthLabel(m: string): string {
-  const [y, mm] = m.split('-').map(Number)
-  return `${MONTH_NAMES[mm - 1]} ${y}`
-}
-
 function defaultMonth(): string {
   const d = new Date()
   d.setDate(1)
@@ -234,9 +227,7 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
 
   function shiftMonth(delta: number) {
     setStaleMonth(null)
-    const [y, m] = month.split('-').map(Number)
-    const d = new Date(y, m - 1 + delta, 1)
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+    setMonth(shiftMonthBy(month, delta))
   }
 
   return (

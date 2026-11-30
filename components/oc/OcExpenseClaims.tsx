@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import ConfirmationModal from '@/components/ConfirmationModal'
+import { monthLabel, monthNameAcc as monthName, shiftMonth, currentMonthAthens } from '@/lib/ocMonths'
 
 /**
  * Εξοδολόγια που περιμένουν πληρωμή — πλακίδιο δίπλα στο Ταμείο.
@@ -60,9 +61,6 @@ interface PendingClaim {
 const money = (n: number) => n.toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const age = (d: number | null) => (d === null ? '—' : d === 0 ? 'σήμερα' : d === 1 ? 'χθες' : `${d} ημέρες`)
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' })
-const MONTHS = ['Ιανουάριο', 'Φεβρουάριο', 'Μάρτιο', 'Απρίλιο', 'Μάιο', 'Ιούνιο',
-  'Ιούλιο', 'Αύγουστο', 'Σεπτέμβριο', 'Οκτώβριο', 'Νοέμβριο', 'Δεκέμβριο']
-const monthName = (m: string) => MONTHS[Number(String(m).slice(5, 7)) - 1] || ''
 
 /**
  * Τιμή που αντιγράφεται με ένα κλικ — δικαιούχος και IBAN.
@@ -102,9 +100,13 @@ function CopyValue({ value, label, mono, display, valueClass }: {
 export default function OcExpenseClaims() {
   const [data, setData] = useState<{
     pending: PendingClaim[]; total: number; canPay: boolean
-    paidThisMonth: PaidClaim[]; paidThisMonthTotal: number; month: string
+    paidThisMonth: PaidClaim[]; paidThisMonthTotal: number; month: string; isCurrentMonth: boolean
     thisMonthSubmitted: BriefClaim[]; lastMonth: string; lastMonthSubmitted: BriefClaim[]
   } | null>(null)
+  // Ο μήνας των ΠΛΗΡΩΜΕΝΩΝ. Χωρίς αυτόν, τον Ιανουάριο δεν υπήρχε τρόπος να
+  // δει κανείς τι πληρώθηκε τον Δεκέμβριο — και η μερική ή η υπερβάλλουσα
+  // πληρωμή φαίνεται ΜΟΝΟ εδώ: το PDF στο Drive γράφει για πάντα το ζητούμενο.
+  const [month, setMonth] = useState<string>(() => currentMonthAthens())
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -121,20 +123,20 @@ export default function OcExpenseClaims() {
   const [confirmOver, setConfirmOver] = useState<{ claim: PendingClaim; amount: number; note: string } | null>(null)
 
   const load = useCallback(() => {
-    fetch('/api/oc/expense-claims')
+    fetch(`/api/oc/expense-claims?month=${encodeURIComponent(month)}`)
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!d) return
         setData({
           pending: d.pending || [], total: d.total || 0, canPay: !!d.canPay,
           paidThisMonth: d.paidThisMonth || [], paidThisMonthTotal: d.paidThisMonthTotal || 0,
-          month: d.month || '',
+          month: d.month || '', isCurrentMonth: !!d.isCurrentMonth,
           thisMonthSubmitted: d.thisMonthSubmitted || [],
           lastMonth: d.lastMonth || '', lastMonthSubmitted: d.lastMonthSubmitted || [],
         })
       })
       .catch(() => { /* σιωπηλά — το πλακίδιο απλώς δεν εμφανίζεται */ })
-  }, [])
+  }, [month])
   useEffect(() => { load() }, [load])
 
   /** «1.234,56» ή «1234.56» → 1234.56· NaN όταν δεν είναι ποσό */
@@ -486,12 +488,24 @@ export default function OcExpenseClaims() {
 
             {/* Πληρωμένα του μήνα: αυτά θα βρεθούν στις χρεώσεις της τράπεζας
                 όταν κλείσει ο μήνας — η λίστα λέει τι να ψάξει ο/η Financer */}
-            {data.paidThisMonth.length > 0 && (
+            {(
               <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-600">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                  <h4 className="font-bold text-charcoal dark:text-gray-100">
-                    Πληρώθηκαν τον {monthName(data.month)}
-                  </h4>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => setMonth(m => shiftMonth(m, -1))}
+                      aria-label="Προηγούμενος μήνας"
+                      className="rounded-full w-7 h-7 leading-none border border-gray-300 dark:border-gray-600 text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">‹</button>
+                    <h4 className="font-bold text-charcoal dark:text-gray-100 min-w-[11rem] text-center">
+                      Πληρώθηκαν τον {monthName(data.month)}
+                    </h4>
+                    <button type="button" onClick={() => setMonth(m => shiftMonth(m, 1))}
+                      aria-label="Επόμενος μήνας"
+                      className="rounded-full w-7 h-7 leading-none border border-gray-300 dark:border-gray-600 text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">›</button>
+                    {!data.isCurrentMonth && (
+                      <button type="button" onClick={() => setMonth(currentMonthAthens())}
+                        className="ml-1 text-xs font-bold text-coral dark:text-coral-light hover:underline">σήμερα</button>
+                    )}
+                  </div>
                   <span className="text-sm text-gray-600 dark:text-gray-300">
                     {data.paidThisMonth.length}{' '}
                     {data.paidThisMonth.length === 1 ? 'εξοδολόγιο' : 'εξοδολόγια'} ·{' '}
@@ -499,22 +513,25 @@ export default function OcExpenseClaims() {
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                  Αυτά θα εμφανιστούν ως χρεώσεις στο κλείσιμο του μήνα — κάθε ένα με το δικό του παραστατικό.
+                  Αυτά εμφανίζονται ως χρεώσεις στο κλείσιμο του μήνα — κάθε ένα με το δικό του παραστατικό.
                 </p>
+                {data.paidThisMonth.length === 0 && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 py-3">
+                    Κανένα εξοδολόγιο δεν πληρώθηκε τον {monthName(data.month)}.
+                  </p>
+                )}
                 <ul className="space-y-2">
                   {data.paidThisMonth.map(c => (
-                    <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm rounded-xl bg-white/50 dark:bg-gray-800/50 px-4 py-2.5">
+                    <li key={c.id} className="text-sm rounded-xl bg-white/50 dark:bg-gray-800/50 px-4 py-2.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-gray-500 dark:text-gray-400 notranslate">{dayOf(c.paidAt)}</span>
                       <span className="text-charcoal dark:text-gray-200">{c.memberName}</span>
                       <span className="text-xs text-gray-500 dark:text-gray-400 notranslate">{c.claimNumber}</span>
                       {/* Απόκλιση από το εξοδολόγιο: το ποσό που μπήκε, δίπλα το
-                          ζητούμενο διαγραμμένο· ο λόγος στο tooltip. «μερική» όταν
-                          μπήκαν λιγότερα, «επιπλέον» όταν μπήκαν περισσότερα — η
-                          ίδια λέξη και για τα δύο θα έκρυβε τη σπάνια περίπτωση. */}
-                      <span className="ml-auto font-bold text-charcoal dark:text-gray-100 notranslate"
-                        title={c.paidAmount !== c.payable
-                          ? `${c.paidAmount > c.payable ? 'Υπερπληρωμή' : 'Μερική πληρωμή'}${c.paymentNote ? ` — ${c.paymentNote}` : ''}`
-                          : undefined}>
+                          ζητούμενο διαγραμμένο. «μερική» όταν μπήκαν λιγότερα,
+                          «επιπλέον» όταν μπήκαν περισσότερα — η ίδια λέξη και για
+                          τα δύο θα έκρυβε τη σπάνια περίπτωση. */}
+                      <span className="ml-auto font-bold text-charcoal dark:text-gray-100 notranslate">
                         {money(c.paidAmount)} €
                         {c.paidAmount !== c.payable && (
                           <span className="ml-1.5 text-xs font-normal text-amber-700 dark:text-amber-300">
@@ -526,6 +543,23 @@ export default function OcExpenseClaims() {
                       {c.pdfUrl && (
                         <a href={c.pdfUrl} target="_blank" rel="noopener noreferrer"
                           className="text-coral dark:text-coral-light font-bold hover:underline">↗</a>
+                      )}
+                      </div>
+                      {/* Ο ΛΟΓΟΣ, ΓΡΑΜΜΕΝΟΣ — όχι σε tooltip.
+                          Το `title` φαίνεται μόνο με ποντίκι: χάνεται σε κινητό,
+                          σε εκτύπωση και σε screenshot, δηλαδή ακριβώς εκεί που
+                          ελέγχεται ο μήνας. Το PDF στο Drive γράφει για πάντα το
+                          ΖΗΤΟΥΜΕΝΟ ποσό, οπότε αυτή η γραμμή είναι η μόνη
+                          καταγραφή του γιατί μπήκε άλλο. */}
+                      {c.paidAmount !== c.payable && (
+                        <p className="mt-1.5 pl-1 border-l-2 border-amber-400 text-xs text-gray-600 dark:text-gray-300">
+                          <span className="font-bold text-amber-800 dark:text-amber-200 notranslate">
+                            {c.paidAmount > c.payable ? 'Υπερπληρωμή' : c.paidAmount === 0 ? 'Χωρίς πληρωμή' : 'Μερική πληρωμή'}
+                            {' '}({money(c.paidAmount)} € αντί {money(c.payable)} €):
+                          </span>{' '}
+                          {c.paymentNote || <span className="italic">χωρίς καταγεγραμμένη αιτιολόγηση</span>}
+                          {c.paidBy && <span className="text-gray-400 dark:text-gray-500"> · {c.paidBy}</span>}
+                        </p>
                       )}
                     </li>
                   ))}

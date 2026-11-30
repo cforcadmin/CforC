@@ -5,6 +5,7 @@ import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { pendingClaims, pendingTotal, daysSince } from '@/lib/expenseClaimReminders'
 import { paidAmountOf } from '@/lib/expenseClaims'
+import { currentMonthAthens } from '@/lib/ocMonths'
 import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, expenseClaimPaidEmailHtml, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { reArchiveExpenseClaim } from '@/lib/expenseClaimReArchive'
@@ -61,7 +62,7 @@ async function authorize() {
   return { memberId: decoded.memberId, activeSeat }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const auth = await authorize()
   if ('error' in auth) return auth.error
 
@@ -87,12 +88,16 @@ export async function GET() {
     remindersSent: c.ReminderLog?.count || 0,
   }))
 
-  // Πληρωμένα ΑΥΤΟΝ τον μήνα: αυτά είναι που θα βρει ο/η Financer στις
-  // χρεώσεις της τράπεζας όταν κλείσει τον μήνα. Ο μήνας μετριέται σε ώρα
-  // Ελλάδας — το Vercel τρέχει σε UTC και η 1η του μήνα θα έπεφτε λάθος.
-  const month = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit',
-  }).format(now).slice(0, 7)
+  // Πληρωμένα ΤΟΥ ΜΗΝΑ: αυτά είναι που θα βρει ο/η Financer στις χρεώσεις
+  // της τράπεζας όταν κλείσει τον μήνα. Ο μήνας μετριέται σε ώρα Ελλάδας —
+  // το Vercel τρέχει σε UTC και η 1η του μήνα θα έπεφτε λάθος.
+  //
+  // Ο μήνας είναι ΠΛΕΟΝ επιλέξιμος. Χωρίς αυτό, τον Ιανουάριο δεν υπήρχε
+  // κανένας τρόπος να δει κανείς τι πληρώθηκε τον Δεκέμβριο — και η μερική
+  // ή υπερβάλλουσα πληρωμή φαίνεται ΜΟΝΟ εδώ, πουθενά αλλού.
+  const thisMonth = currentMonthAthens(now)
+  const asked = String(new URL(req.url).searchParams.get('month') || '').trim()
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : thisMonth
   const athensMonthOf = (iso: string) => {
     const t = Date.parse(iso)
     if (!Number.isFinite(t)) return ''
@@ -136,6 +141,7 @@ export async function GET() {
     thisMonthSubmitted: submittedIn(month),
     lastMonth,
     lastMonthSubmitted: submittedIn(lastMonth),
+    isCurrentMonth: month === thisMonth,
     paidThisMonth,
     paidThisMonthTotal: Math.round(paidThisMonth.reduce((s: number, c: any) => s + (Number(c.paidAmount) || 0), 0) * 100) / 100,
     month,

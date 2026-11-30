@@ -406,3 +406,35 @@ describe('εξοδολόγια — τι κατατέθηκε', () => {
     expect(paidAmountOf({})).toBe(0)
   })
 })
+
+import { monthLabel, monthNameAcc, shiftMonth, currentMonthAthens } from '@/lib/ocMonths'
+
+/**
+ * Ο μήνας ζούσε ως ιδιωτικό κομμάτι του OcMonthlyView· ο δεύτερος επιλογέας
+ * (πληρωμένα εξοδολόγια) θα τον αντέγραφε. Δύο πτώσεις, ΕΝΑ αρχείο.
+ */
+describe('μήνας στο OC', () => {
+  it('ονομαστική και αιτιατική — και οι δύο χρειάζονται στα ελληνικά', () => {
+    expect(monthLabel('2026-11')).toBe('Νοέμβριος 2026')
+    expect(monthNameAcc('2026-11')).toBe('Νοέμβριο')
+    expect(monthLabel('2026-01')).toBe('Ιανουάριος 2026')
+    expect(monthNameAcc('2026-05')).toBe('Μάιο')
+  })
+
+  it('η μετακίνηση περνά σωστά τα όρια του έτους', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(shiftMonth('2026-06', -6)).toBe('2025-12')
+  })
+
+  it('άκυρη είσοδος δεν γίνεται «NaN» στην οθόνη', () => {
+    expect(monthLabel('σκουπίδια')).toBe('σκουπίδια')
+    expect(monthNameAcc('2026-13')).toBe('')
+    expect(shiftMonth('όχι μήνας', 1)).toBe('όχι μήνας')
+  })
+
+  it('ο τρέχων μήνας μετριέται σε ώρα Αθήνας, όχι του μηχανήματος', () => {
+    // 31/12/2026 23:30 UTC = 01:30 της 1/1/2027 στην Αθήνα
+    expect(currentMonthAthens(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01')
+  })
+})
