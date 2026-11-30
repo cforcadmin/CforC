@@ -15,9 +15,10 @@ export const maxDuration = 60
  * Εξοδολόγια στο OC.
  *
  *   GET                        → όσα περιμένουν πληρωμή (+ τα 20 τελευταία πληρωμένα)
- *   POST {id, action:'paid', amount?, note?}
+ *   POST {id, action:'paid', amount?, note?, allowOver?}
  *                               → σημειώνεται η πληρωμή, σταματούν οι υπενθυμίσεις·
- *                                 amount < Payable = μερική πληρωμή (PaidAmount)
+ *                                 amount ≠ Payable = γράφεται το PaidAmount·
+ *                                 amount > Payable θέλει allowOver: true
  *                                 και το email λέει το πραγματικό ποσό + τον λόγο
  *   POST {id, action:'archive'} → ξανα-ανεβάζει στο Drive ό,τι δεν έφτασε
  *
@@ -198,8 +199,13 @@ export async function POST(request: NextRequest) {
 
   // ── Ποσό που κατατέθηκε. Χωρίς `amount` = ολόκληρο. Λιγότερο = μερική
   //    πληρωμή: μένει ΚΑΙ το Payable (τι ζήτησε) ΚΑΙ το PaidAmount (τι πήρε).
-  //    Περισσότερο δεν γίνεται — ένα λάθος πληκτρολόγησης δεν στέλνει email
-  //    που υπόσχεται παραπάνω χρήματα.
+  //
+  //    ΠΕΡΙΣΣΟΤΕΡΟ γίνεται — σπάνια, αλλά γίνεται (τραπεζικά έξοδα που
+  //    επιβαρύνουν τον δικαιούχο, συμπλήρωμα προηγούμενης μερικής). Η
+  //    κλειδαριά ΔΕΝ φεύγει: χρειάζεται ρητό `allowOver`, που το στέλνει
+  //    ΜΟΝΟ το παράθυρο επιβεβαίωσης της οθόνης. Έτσι ένα λάθος
+  //    πληκτρολόγησης — ή οποιοσδήποτε άλλος καλών — δεν στέλνει από μόνο
+  //    του email που υπόσχεται παραπάνω χρήματα.
   const payable = Math.round((Number(claim.Payable) || 0) * 100) / 100
   const rawAmount = body?.amount
   let paidAmount = payable
@@ -209,11 +215,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Μη έγκυρο ποσό πληρωμής' }, { status: 400 })
     }
     paidAmount = Math.round(n * 100) / 100
-    if (paidAmount > payable) {
-      return NextResponse.json({ error: `Το ποσό δεν μπορεί να ξεπερνά το εξοδολόγιο (${payable.toFixed(2).replace('.', ',')} €)` }, { status: 400 })
+    if (paidAmount > payable && body?.allowOver !== true) {
+      return NextResponse.json({ error: `Το ποσό ξεπερνά το εξοδολόγιο (${payable.toFixed(2).replace('.', ',')} €) και δεν επιβεβαιώθηκε` }, { status: 400 })
     }
   }
   const isPartial = paidAmount < payable
+  const isOver = paidAmount > payable
   const note = String(body?.note || '').trim().slice(0, 1000) || null
 
   const who = await strapi(`/members/${auth.memberId}?fields[0]=Name`)
@@ -222,17 +229,21 @@ export async function POST(request: NextRequest) {
     PaidAt: new Date().toISOString(),
     PaidBy: String(who.json?.data?.Name || '').trim() || 'Financer',
     PaymentNote: note,
-    // Το πεδίο γράφεται ΜΟΝΟ σε μερική πληρωμή: αν το Strapi δεν το έχει
-    // ακόμη, η ολική πληρωμή συνεχίζει να δουλεύει και η μερική αποτυγχάνει
-    // ΦΩΝΑΧΤΑ, αντί να σημειωθεί «πληρωμένο» χωρίς το ποσό.
-    ...(isPartial && { PaidAmount: paidAmount }),
+    // Το πεδίο γράφεται σε ΚΑΘΕ απόκλιση από το Payable — λιγότερο Ή
+    // περισσότερο. Αν γραφόταν μόνο στη μερική, η υπερπληρωμή θα
+    // αποθηκευόταν χωρίς ποσό και το `paidOf` θα γύριζε πίσω στο Payable:
+    // ο λογαριασμός του μήνα θα έλεγε λιγότερα από όσα έφυγαν στ' αλήθεια.
+    // Αν το Strapi δεν έχει ακόμη το πεδίο, η ολική πληρωμή συνεχίζει να
+    // δουλεύει και η αποκλίνουσα αποτυγχάνει ΦΩΝΑΧΤΑ, αντί να σημειωθεί
+    // «πληρωμένο» χωρίς το ποσό.
+    ...((isPartial || isOver) && { PaidAmount: paidAmount }),
   })
   if (!r.ok) {
     console.error('oc/expense-claims: mark paid failed', r.status, JSON.stringify(r.json?.error || null))
     const detail = String(r.json?.error?.message || '')
     return NextResponse.json({
-      error: isPartial && /PaidAmount/i.test(detail)
-        ? 'Το Strapi δεν δέχεται ακόμη το πεδίο PaidAmount — η μερική πληρωμή ΔΕΝ καταχωρήθηκε'
+      error: (isPartial || isOver) && /PaidAmount/i.test(detail)
+        ? `Το Strapi δεν δέχεται ακόμη το πεδίο PaidAmount — η ${isOver ? 'υπερπληρωμή' : 'μερική πληρωμή'} ΔΕΝ καταχωρήθηκε`
         : 'Αποτυχία ενημέρωσης',
     }, { status: 502 })
   }
@@ -255,8 +266,9 @@ export async function POST(request: NextRequest) {
       firstName: String(claim.MemberName || '').trim().split(/\s+/)[0] || 'μέλος',
       claimNumber: claim.ClaimNumber,
       payable: eur(paidAmount),
-      claimed: isPartial ? eur(payable) : null,
-      shortfallNote: isPartial ? note : null,
+      claimed: isPartial || isOver ? eur(payable) : null,
+      overpaid: isOver,
+      differenceNote: isPartial || isOver ? note : null,
       accountHolder: claim.AccountHolder || claim.MemberName,
       bankName: claim.BankName || null,
       ibanTail: iban.slice(-4) || '—',
@@ -273,5 +285,5 @@ export async function POST(request: NextRequest) {
     console.error('oc/expense-claims: paid email failed', e)
   }
 
-  return NextResponse.json({ ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount, partial: isPartial })
+  return NextResponse.json({ ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount, partial: isPartial, over: isOver })
 }

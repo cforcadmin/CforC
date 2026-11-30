@@ -80,7 +80,7 @@ describe('Εξοδολόγιο — το γράμμα «πληρώθηκε» λέ
 
   it('μερική πληρωμή: το ποσό που μπήκε, το ζητούμενο και ο λόγος — αυτούσιος', () => {
     const { html } = expenseClaimPaidEmailHtml({
-      ...paid, claimed: '150,00 €', shortfallNote: 'Δεν καλύπτεται το γεύμα της 2ης ημέρας.',
+      ...paid, claimed: '150,00 €', differenceNote: 'Δεν καλύπτεται το γεύμα της 2ης ημέρας.',
     })
     expect(html).toContain('120,00 €')
     expect(html).toContain('αντί για 150,00 € του εξοδολογίου')
@@ -89,15 +89,45 @@ describe('Εξοδολόγιο — το γράμμα «πληρώθηκε» λέ
   })
 
   it('μερική χωρίς λόγο: η πρόταση κλείνει μετά το ποσό, χωρίς «undefined»', () => {
-    const { html } = expenseClaimPaidEmailHtml({ ...paid, claimed: '150,00 €', shortfallNote: null })
+    const { html } = expenseClaimPaidEmailHtml({ ...paid, claimed: '150,00 €', differenceNote: null })
     expect(html).toContain('(150,00 €).</p>')
     expect(html).not.toContain('undefined')
     expect(html).not.toContain('null')
   })
 
   it('ο λόγος περνά από escaping', () => {
-    const { html } = expenseClaimPaidEmailHtml({ ...paid, claimed: '150,00 €', shortfallNote: '<b>x</b> & y' })
+    const { html } = expenseClaimPaidEmailHtml({ ...paid, claimed: '150,00 €', differenceNote: '<b>x</b> & y' })
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; y')
     expect(html).not.toContain('<b>x</b>')
+  })
+
+  /**
+   * Υπερπληρωμή. Η ίδια δομή με τη μερική, ΑΝΤΙΘΕΤΗ φράση: ένα email που λέει
+   * «μικρότερο» για ποσό που είναι μεγαλύτερο στέλνει το μέλος να ψάξει λάθος
+   * που δεν έγινε — και κάνει την Ομάδα Οικονομικών να μοιάζει ότι μπερδεύτηκε.
+   */
+  it('υπερπληρωμή: λέει ΜΕΓΑΛΥΤΕΡΟ, ποτέ μικρότερο', () => {
+    const { html } = expenseClaimPaidEmailHtml({
+      ...paid, payable: '180,00 €', claimed: '150,00 €', overpaid: true,
+      differenceNote: 'Καλύπτει τα τραπεζικά έξοδα.',
+    })
+    expect(html).toContain('είναι μεγαλύτερο</strong> από το ποσό του εξοδολογίου (150,00 €)')
+    expect(html).not.toContain('μικρότερο')
+    expect(html).toContain('αντί για 150,00 € του εξοδολογίου')
+    expect(html).toContain('Καλύπτει τα τραπεζικά έξοδα.')
+  })
+
+  it('υπερπληρωμή χωρίς λόγο: καθαρή πρόταση, χωρίς «undefined»', () => {
+    const { html } = expenseClaimPaidEmailHtml({
+      ...paid, payable: '180,00 €', claimed: '150,00 €', overpaid: true, differenceNote: null,
+    })
+    expect(html).toContain('(150,00 €).</p>')
+    expect(html).not.toContain('undefined')
+  })
+
+  it('overpaid χωρίς claimed δεν τυπώνει τίποτα — η σημαία μόνη της δεν φτιάχνει πρόταση', () => {
+    const { html } = expenseClaimPaidEmailHtml({ ...paid, overpaid: true })
+    expect(html).not.toContain('μεγαλύτερο')
+    expect(html).not.toContain('αντί για')
   })
 })

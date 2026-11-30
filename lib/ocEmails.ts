@@ -2991,10 +2991,12 @@ export function expenseClaimPaidEmailHtml(opts: {
   claimNumber: string
   /** Το ποσό που ΚΑΤΑΤΕΘΗΚΕ — όχι απαραίτητα όσο ζητούσε το εξοδολόγιο */
   payable: string
-  /** Το ποσό του εξοδολογίου, ΜΟΝΟ όταν κατατέθηκε λιγότερο */
+  /** Το ποσό του εξοδολογίου, ΜΟΝΟ όταν κατατέθηκε άλλο ποσό (λιγότερο Ή περισσότερο) */
   claimed?: string | null
-  /** Γιατί λιγότερο — όπως το έγραψε ο/η Financer, προαιρετικό */
-  shortfallNote?: string | null
+  /** true όταν κατατέθηκε ΠΕΡΙΣΣΟΤΕΡΟ από το εξοδολόγιο — αλλάζει τη φράση, όχι τη δομή */
+  overpaid?: boolean
+  /** Γιατί η διαφορά — όπως το έγραψε ο/η Financer, προαιρετικό */
+  differenceNote?: string | null
   accountHolder: string
   bankName: string | null
   ibanTail: string
@@ -3004,11 +3006,16 @@ export function expenseClaimPaidEmailHtml(opts: {
   const phone = opts.financerPhone
     ? ` ή τηλεφωνικά στο <span style="white-space:nowrap;">${escapeHtml(opts.financerPhone)}</span>`
     : ''
-  // Μερική πληρωμή: το email λέει ΤΙ μπήκε και ΤΙ ζητήθηκε, ώστε το μέλος
-  // να μη νομίσει ότι η τράπεζα κράτησε τη διαφορά.
-  const partial = opts.claimed
-    ? `<p style="margin:0 0 14px 0;"><strong>Το ποσό που κατατέθηκε είναι μικρότερο</strong> από το ποσό του εξοδολογίου (${escapeHtml(opts.claimed)}).${
-        opts.shortfallNote ? ` ${escapeHtml(opts.shortfallNote)}` : ''
+  // Διαφορά από το εξοδολόγιο: το email λέει ΤΙ μπήκε και ΤΙ ζητήθηκε, ώστε
+  // το μέλος να μη νομίσει ότι η τράπεζα κράτησε — ή χάρισε — τη διαφορά.
+  // Η φράση ακολουθεί την ΚΑΤΕΥΘΥΝΣΗ: «μικρότερο» σε μερική πληρωμή,
+  // «μεγαλύτερο» στη σπάνια υπερπληρωμή. Ένα email που λέει «μικρότερο» για
+  // ποσό που είναι μεγαλύτερο στέλνει το μέλος να ψάξει λάθος που δεν έγινε.
+  const difference = opts.claimed
+    ? `<p style="margin:0 0 14px 0;"><strong>Το ποσό που κατατέθηκε είναι ${
+        opts.overpaid ? 'μεγαλύτερο' : 'μικρότερο'
+      }</strong> από το ποσό του εξοδολογίου (${escapeHtml(opts.claimed)}).${
+        opts.differenceNote ? ` ${escapeHtml(opts.differenceNote)}` : ''
       }</p>`
     : ''
   const html = `<!DOCTYPE html>
@@ -3065,7 +3072,7 @@ export function expenseClaimPaidEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px ink" style="padding:24px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      ${partial}
+      ${difference}
       <p style="margin:0 0 14px 0;font-weight:bold;">Τι να περιμένεις</p>
       <p style="margin:0 0 14px 0;">Συνήθως τα χρήματα φαίνονται στον λογαριασμό σου <strong>σχεδόν αμέσως</strong>.</p>
       <p style="margin:0 0 14px 0;">Αν η κατάθεση έγινε <strong>Σαββατοκύριακο ή αργία</strong>, οι τράπεζες την επεξεργάζονται την επόμενη εργάσιμη — περίμενε ως τη Δευτέρα ή την Τρίτη.</p>
