@@ -4,6 +4,7 @@ import { useColumnWidths } from '@/components/oc/useColumnWidths'
 import { useCallback, useEffect, useState } from 'react'
 import { FINANCE_CHANGED } from '@/lib/ocFinanceEvents'
 import { monthLabel, shiftMonth as shiftMonthBy } from '@/lib/ocMonths'
+import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
 
 /**
  * «Μηνιαία εικόνα» εσόδων ΚΑΙ εξόδων — ό,τι θα δει το λογιστήριο:
@@ -50,6 +51,8 @@ interface MonthExpense {
   category: string | null
   categoryLabel: string | null
   withholding: number
+  /** Σημείωση γραμμής — για εξοδολόγια φέρνει την αιτιολόγηση του Ταμία */
+  notes?: string | null
   amount: number
   method: string
   methodLabel: string
@@ -510,7 +513,21 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
                             </td>
                             <td className="py-2.5 text-right text-charcoal dark:text-gray-200 notranslate">
                               {eur(e.amount)}
-                              {e.withholding > 0 && <span className="block text-xs text-gray-400 dark:text-gray-500">κρατήσεις {eur(e.withholding)}</span>}
+                              {/* Η διαφορά σημαίνει ΑΛΛΟ πράγμα στο εξοδολόγιο: εκεί
+                                  δεν είναι κρατήσεις, είναι «δεν καλύφθηκε όλο το
+                                  ζητούμενο» — ή, σπάνια, καλύφθηκε παραπάνω. */}
+                              {e.withholding !== 0 && (
+                                <span className="block text-xs text-gray-400 dark:text-gray-500">
+                                  {isExpenseClaimSupplier(e.supplierName)
+                                    ? `ζητήθηκαν ${eur(Math.round((e.amount + e.withholding) * 100) / 100)} · ${e.withholding > 0 ? 'μερική' : 'επιπλέον'}`
+                                    : `κρατήσεις ${eur(e.withholding)}`}
+                                </span>
+                              )}
+                              {/* Ο λόγος, γραμμένος. Χωρίς αυτόν η γραμμή λέει ότι
+                                  πληρώθηκε άλλο ποσό και σωπαίνει στο «γιατί». */}
+                              {e.notes && (
+                                <span className="block text-xs text-gray-400 dark:text-gray-500 font-normal">{e.notes}</span>
+                              )}
                             </td>
                           </tr>
                         ))}

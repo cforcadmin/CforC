@@ -4,7 +4,8 @@ import { verifyToken } from '@/lib/auth'
 import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { pendingClaims, pendingTotal, daysSince } from '@/lib/expenseClaimReminders'
-import { paidAmountOf } from '@/lib/expenseClaims'
+import { paidAmountOf, buildClaimPdfName } from '@/lib/expenseClaims'
+import { financeWebApp } from '@/lib/financeWebApp'
 import { currentMonthAthens } from '@/lib/ocMonths'
 import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, expenseClaimPaidEmailHtml, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
@@ -271,6 +272,44 @@ export async function POST(request: NextRequest) {
     }, { status: 502 })
   }
 
+  // ── ΤΟ ΟΝΟΜΑ ΣΤΟ DRIVE ΑΚΟΛΟΥΘΕΙ ΤΗΝ ΠΛΗΡΩΜΗ.
+  //
+  //    Τα έξοδα του μήνα χτίζονται από τα ΟΝΟΜΑΤΑ των αρχείων του φακέλου,
+  //    και το ταίριασμα με τις χρεώσεις της τράπεζας έχει «κύριο κλειδί το
+  //    ΠΟΣΟ». Όσο το όνομα έγραφε το ζητούμενο, μια μερική ή υπερβάλλουσα
+  //    πληρωμή είτε δεν ταίριαζε ποτέ είτε κολλούσε σε ΑΛΛΗ χρέωση.
+  //
+  //    Best-effort, ΜΕ ΑΝΑΦΟΡΑ: η πληρωμή έχει ήδη σημειωθεί και δεν
+  //    ξεγράφεται επειδή δεν απάντησε το Drive — αλλά η αποτυχία ΔΕΝ
+  //    επιτρέπεται να μοιάζει με επιτυχία, γιατί τότε ο μήνας δεν θα έκλεινε
+  //    και κανείς δεν θα ήξερε γιατί.
+  let renamedTo: string | null = null
+  let renameWarning: string | null = null
+  if (isPartial || isOver) {
+    const fileId = String(claim.PdfFileId || '').trim()
+    if (!fileId) {
+      renameWarning = 'Το εξοδολόγιο δεν έχει αρχειοθετηθεί στο Drive — το όνομα του αρχείου ΔΕΝ ενημερώθηκε με το πραγματικό ποσό'
+    } else {
+      const newName = buildClaimPdfName({
+        memberName: String(claim.MemberName || ''),
+        claimNumber: String(claim.ClaimNumber || ''),
+        submittedDate: String(claim.SubmittedAt || '').slice(0, 10),
+        total: Number(claim.Total) || 0,
+        payable,
+        paidAmount,
+      })
+      const ren = await financeWebApp('renameFile', { fileId, newName })
+      if (ren.ok) {
+        // Δεν αποθηκεύεται το νέο όνομα στο Strapi: δεν υπάρχει τέτοιο πεδίο,
+        // και δεν χρειάζεται — το intake διαβάζει τα ΟΝΟΜΑΤΑ από το Drive.
+        renamedTo = newName
+      } else {
+        console.error('oc/expense-claims: rename failed', ren.error)
+        renameWarning = `Το αρχείο στο Drive ΔΕΝ μετονομάστηκε (${ren.error || 'άγνωστο σφάλμα'}) — τα έξοδα του μήνα θα δουν ${payable.toFixed(2).replace('.', ',')} € αντί για ${paidAmount.toFixed(2).replace('.', ',')} €`
+      }
+    }
+  }
+
   // ── Ειδοποίηση στο μέλος: τι να περιμένει και πότε να ανησυχήσει.
   //    Best-effort — η πληρωμή έχει ήδη σημειωθεί και δεν ξεγράφεται
   //    επειδή έπεσε ο πάροχος email.
@@ -311,5 +350,8 @@ export async function POST(request: NextRequest) {
     console.error('oc/expense-claims: paid email failed', e)
   }
 
-  return NextResponse.json({ ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount, partial: isPartial, over: isOver })
+  return NextResponse.json({
+    ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount,
+    partial: isPartial, over: isOver, renamedTo, renameWarning,
+  })
 }

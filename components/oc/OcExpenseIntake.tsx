@@ -36,6 +36,8 @@ interface IntakeRow {
     autoPaid?: boolean
     fromRegistry: boolean
     confirmations: number
+    /** Η αιτιολόγηση του Ταμία από το εξοδολόγιο, όταν πληρώθηκε άλλο ποσό */
+    claimNote?: string | null
   }
   existing: { documentId?: string; aa: string; state: string; amount: number | null; hasFile?: boolean } | null
   /** Χειροκίνητη καταχώρηση χωρίς αρχείο (ακραία περίπτωση — βλ. Προσθήκη) */
@@ -172,13 +174,16 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
           category: r.suggestion.category || '',
           netAmount: '',
           vatAmount: '',
-          // «σύνολο→πληρωτέο» στο όνομα → οι κρατήσεις έρχονται έτοιμες
-          withholding: r.parsed.withholding != null && r.parsed.withholding > 0 ? String(r.parsed.withholding) : '',
+          // «α→β» στο όνομα → η διαφορά έρχεται έτοιμη. ΚΑΙ ΑΡΝΗΤΙΚΗ: σε
+          // εξοδολόγιο που πληρώθηκε ΠΑΡΑΠΑΝΩ από το ζητούμενο, το `> 0`
+          // την πετούσε και το ζητούμενο χανόταν από τη γραμμή του μήνα.
+          withholding: r.parsed.withholding != null && r.parsed.withholding !== 0 ? String(r.parsed.withholding) : '',
           payable: amount !== null ? String(amount) : '',
           paymentMethod: bank || auto ? 'bank' : 'unpaid',
           paymentDate: bank?.date || (auto ? (r.parsed.issueDate || '') : ''),
           txnId: bank?.txnId || '',
-          notes: '',
+          // Ο λόγος της διαφοράς έρχεται από το εξοδολόγιο — δεν ξαναγράφεται
+          notes: r.suggestion.claimNote || '',
           autoPaid: auto,
           showAll: false,
         }

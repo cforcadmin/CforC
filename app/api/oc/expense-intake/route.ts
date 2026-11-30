@@ -9,7 +9,9 @@ import { parseInvoiceFilename, type ParsedInvoiceName } from '@/lib/invoiceFilen
 import { getSupplierAliases, lookupAlias, upsertSupplierAlias, type ExpenseCategory } from '@/lib/supplierAliases'
 import { buildApprovedFilename } from '@/lib/invoiceFilename'
 import { parseKiniseis } from '@/lib/bankStatement'
+import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { financeWebApp } from '@/lib/financeWebApp'
 
 /**
  * ΕΞΟΔΑ — ανάλυση παραστατικών του μήνα (ΜΟΝΟ ανάγνωση, καμία εγγραφή).
@@ -45,17 +47,7 @@ async function strapi(path: string, method: string = 'GET', data?: any) {
   return { ok: res.ok, status: res.status, json }
 }
 
-async function webApp(action: string, payload: Record<string, any>) {
-  const res = await fetch(WEBAPP_URL as string, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: WEBAPP_SECRET, action, ...payload }),
-    redirect: 'follow',
-    cache: 'no-store',
-  })
-  const text = await res.text()
-  try { return JSON.parse(text) } catch { return { ok: false, error: text.slice(0, 120) } }
-}
+const webApp = financeWebApp
 
 /**
  * GET ?month=YYYY-MM — τα εγκεκριμένα ΑΝΕΞΟΦΛΗΤΑ παραστατικά παλαιότερων
@@ -311,6 +303,35 @@ export async function POST(request: NextRequest) {
       if (m) nextSeq = Math.max(nextSeq, Number(m[1]) + 1)
     }
 
+    /**
+     * ΟΙ ΑΙΤΙΟΛΟΓΗΣΕΙΣ ΤΩΝ ΕΞΟΔΟΛΟΓΙΩΝ — μία κλήση, όχι μία ανά γραμμή.
+     *
+     * Το μόνο νήμα ανάμεσα στη γραμμή εξόδου και στο εξοδολόγιο είναι ο
+     * αριθμός μέσα στο όνομα του αρχείου (ΕΞ-2026-001). Όταν η πληρωμή
+     * διέφερε από το ζητούμενο, ο λόγος τον οποίο έγραψε ο/η Financer ζει
+     * στο PaymentNote — και μέχρι τώρα θα έπρεπε να ξαναγραφτεί με το χέρι
+     * εδώ, ή να χαθεί.
+     */
+    const claimNotes = new Map<string, string>()
+    const claimNums = Array.from(new Set(
+      files
+        .map(f => parseInvoiceFilename(f.name))
+        .filter(x => isExpenseClaimSupplier(x.supplierHint) && x.docNumber)
+        .map(x => String(x.docNumber)),
+    ))
+    if (claimNums.length) {
+      const q = claimNums.map((n2, i) => `filters[ClaimNumber][$in][${i}]=${encodeURIComponent(n2)}`).join('&')
+      const cr = await strapi(`/expense-claims?${q}&fields[0]=ClaimNumber&fields[1]=PaymentNote&pagination[limit]=200`)
+      if (!cr.ok) {
+        // Δεν σπάει η ανάλυση: η αιτιολόγηση είναι βοήθημα, όχι προϋπόθεση.
+        console.error('expense-intake: claim notes lookup failed', cr.status)
+      }
+      for (const c of (cr.json?.data || [])) {
+        const note = String(c.PaymentNote || '').trim()
+        if (note) claimNotes.set(String(c.ClaimNumber), note)
+      }
+    }
+
     const rows = files.map((f) => {
       const parsed: ParsedInvoiceName = parseInvoiceFilename(f.name)
       const alias = parsed.supplierHint ? lookupAlias(parsed.supplierHint, aliases) : null
@@ -352,6 +373,7 @@ export async function POST(request: NextRequest) {
           autoPaid: !!alias?.autoPaid,
           fromRegistry: !!alias,
           confirmations: alias?.confirmations || 0,
+          claimNote: (parsed.docNumber && claimNotes.get(String(parsed.docNumber))) || null,
         },
         // hasFile=false → «σύνδεση»: το αρχείο δένεται στην υπάρχουσα γραμμή
         // αντί να δημιουργηθεί δεύτερη
@@ -764,7 +786,12 @@ async function approveExpenses(month: string, body: any, memberId: string, seat:
         Category: it.category || null,
         NetAmount: it.netAmount ? Number(it.netAmount) : null,
         VatAmount: it.vatAmount ? Number(it.vatAmount) : null,
-        Withholding: Number(it.withholding) || null,
+        // `|| null` έριχνε ΚΑΙ το αρνητικό μαζί με το μηδέν (`-28.8 || null`
+        // δίνει -28.8, αλλά `Number('') || null` δίνει null — η παγίδα είναι
+        // το NaN): κρατάμε κάθε πεπερασμένο μη-μηδενικό, ώστε η υπερπληρωμή
+        // εξοδολογίου να μη χάνει το ζητούμενο ποσό.
+        Withholding: Number.isFinite(Number(it.withholding)) && Number(it.withholding) !== 0
+          ? Number(it.withholding) : null,
         PayableAmount: payable,
         PaymentMethod: it.paymentMethod || 'unpaid',
         PaymentDate: it.paymentDate || null,

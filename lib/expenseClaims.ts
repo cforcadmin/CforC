@@ -543,12 +543,33 @@ export function buildClaimPdfName(opts: {
   submittedDate: string   // yyyy-MM-dd
   total: number
   payable: number
+  /**
+   * Τι πληρώθηκε ΣΤ' ΑΛΗΘΕΙΑ — δίνεται μόνο μετά την πληρωμή.
+   *
+   * ΓΙΑΤΙ ΜΠΑΙΝΕΙ ΣΤΟ ΟΝΟΜΑ: τα έξοδα του μήνα χτίζονται από τα ΟΝΟΜΑΤΑ των
+   * αρχείων του φακέλου Drive, και το `expense-intake` ταιριάζει κάθε
+   * παραστατικό με τις χρεώσεις της τράπεζας έχοντας «κύριο κλειδί το ΠΟΣΟ».
+   * Αν το όνομα κρατούσε το ΖΗΤΟΥΜΕΝΟ ενώ η τράπεζα χρέωσε άλλο, το
+   * εξοδολόγιο είτε δεν θα ταίριαζε ποτέ είτε θα κολλούσε σε ΑΛΛΗ χρέωση
+   * του ίδιου ποσού.
+   *
+   * Το `parseInvoiceFilename` διαβάζει ήδη ζεύγος «α→β» και κρατά το ΔΕΥΤΕΡΟ
+   * ως ποσό. Άρα `ζητούμενο→πληρωθέν` δίνει δωρεάν και σωστό ταίριασμα και
+   * ορατή διαφορά, χωρίς νέα σύμβαση για τα υπόλοιπα παραστατικά.
+   */
+  paidAmount?: number | null
 }): string {
   const [y, m, d] = opts.submittedDate.split('-')
   const money = (n: number) => n.toFixed(2).replace('.', ',')
-  const amount = opts.total - opts.payable > 0.004
-    ? `${money(opts.total)}→${money(opts.payable)}`
-    : money(opts.payable)
+  // Η θέση του ζεύγους είναι ΜΙΑ. Όταν υπάρχει πληρωμή με άλλο ποσό, αυτή
+  // κερδίζει: το σύνολο πριν την προκαταβολή δεν είναι ποτέ αυτό που χρέωσε
+  // η τράπεζα, και ζει ούτως ή άλλως μέσα στο PDF και στο Strapi.
+  const paidDiffers = opts.paidAmount != null && Math.abs(opts.paidAmount - opts.payable) > 0.004
+  const amount = paidDiffers
+    ? `${money(opts.payable)}→${money(opts.paidAmount as number)}`
+    : opts.total - opts.payable > 0.004
+      ? `${money(opts.total)}→${money(opts.payable)}`
+      : money(opts.payable)
   return `ΕΞΟΔΟΛΟΓΙΟ ${clean(opts.memberName)}_${opts.claimNumber}_${d}-${m}-${y}_${amount}.pdf`
 }
 
@@ -567,6 +588,23 @@ export function buildClaimPdfName(opts: {
  * κείμενο. Εδώ είναι ένα: η επόμενη διόρθωση δεν μπορεί να πιάσει το ένα
  * και να ξεχάσει το άλλο.
  */
+/**
+ * Είναι αυτή η γραμμή εξόδου ΕΞΟΔΟΛΟΓΙΟ;
+ *
+ * Το κριτήριο είναι το όνομα προμηθευτή, γιατί αυτό είναι ό,τι φτάνει στα
+ * ΕΣΟΔΑ-ΕΞΟΔΑ: η γραμμή χτίζεται από το όνομα του αρχείου στο Drive, που
+ * φτιάχνει το buildClaimPdfName με πρόθεμα «ΕΞΟΔΟΛΟΓΙΟ ». Δεν υπάρχει
+ * σύνδεσμος προς τη συλλογή expense-claims — αυτό είναι το μόνο νήμα.
+ *
+ * Χρειάζεται επειδή η ΔΙΑΦΟΡΑ δύο ποσών σημαίνει άλλο πράγμα εδώ: σε
+ * τιμολόγιο είναι κρατήσεις, σε εξοδολόγιο είναι «δεν καλύφθηκε όλο».
+ */
+export function isExpenseClaimSupplier(name: string | null | undefined): boolean {
+  // ΟΧΙ `\b`: το JS το ορίζει πάνω σε [A-Za-z0-9_], οπότε μετά από ελληνικό
+  // κεφαλαίο δεν ταιριάζει ΠΟΤΕ. Ρητό διαχωριστικό αντί για όριο λέξης.
+  return /^\s*ΕΞΟΔΟΛΟΓΙΟ(\s|_|$)/.test(String(name || ''))
+}
+
 export function paidAmountOf(c: { PaidAmount?: unknown; Payable?: unknown }): number {
   const stored = Number(c.PaidAmount)
   if (c.PaidAmount !== null && c.PaidAmount !== undefined && c.PaidAmount !== '' && Number.isFinite(stored) && stored >= 0) {

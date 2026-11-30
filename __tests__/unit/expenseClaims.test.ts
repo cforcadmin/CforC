@@ -438,3 +438,61 @@ describe('μήνας στο OC', () => {
     expect(currentMonthAthens(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01')
   })
 })
+
+import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
+import { parseInvoiceFilename } from '@/lib/invoiceFilename'
+
+/**
+ * ΤΟ ΟΝΟΜΑ ΕΙΝΑΙ Η ΓΕΦΥΡΑ. Τα έξοδα του μήνα χτίζονται από τα ονόματα των
+ * αρχείων του Drive, και το ταίριασμα με την τράπεζα έχει «κύριο κλειδί το
+ * ΠΟΣΟ». Αν το όνομα κρατά το ΖΗΤΟΥΜΕΝΟ ενώ η τράπεζα χρέωσε άλλο, το
+ * εξοδολόγιο δεν ταιριάζει ποτέ — ή κολλάει σε ΑΛΛΗ χρέωση ίδιου ποσού.
+ */
+describe('εξοδολόγιο → γραμμή του μήνα', () => {
+  const base = { memberName: 'Νατάσα Χάντα-Μάρτιν', claimNumber: 'ΕΞ-2026-009', submittedDate: '2026-09-21' }
+
+  it('χωρίς πληρωμή το όνομα γράφει το ζητούμενο, όπως πάντα', () => {
+    expect(buildClaimPdfName({ ...base, total: 40, payable: 40 })).toContain('_40,00.pdf')
+  })
+
+  it('μερική πληρωμή → «ζητούμενο→πληρωθέν», και το ΠΛΗΡΩΘΕΝ είναι το ποσό', () => {
+    const name = buildClaimPdfName({ ...base, total: 40, payable: 40, paidAmount: 20 })
+    expect(name).toContain('_40,00→20,00.pdf')
+    const p = parseInvoiceFilename(name)
+    expect(p.amount).toBe(20)          // ← αυτό ψάχνει στις χρεώσεις της τράπεζας
+    expect(p.grossAmount).toBe(40)
+    expect(p.withholding).toBe(20)
+  })
+
+  it('υπερπληρωμή → το ποσό είναι το μεγαλύτερο, η διαφορά αρνητική', () => {
+    const name = buildClaimPdfName({ ...base, total: 40, payable: 40, paidAmount: 68.8 })
+    expect(name).toContain('_40,00→68,80.pdf')
+    const p = parseInvoiceFilename(name)
+    expect(p.amount).toBe(68.8)
+    expect(p.withholding).toBe(-28.8)
+  })
+
+  it('μηδενική πληρωμή → 0,00 στη θέση του ποσού', () => {
+    const name = buildClaimPdfName({ ...base, total: 40, payable: 40, paidAmount: 0 })
+    expect(name).toContain('_40,00→0,00.pdf')
+    expect(parseInvoiceFilename(name).amount).toBe(0)
+  })
+
+  it('ίδιο ποσό δεν γράφει ζεύγος — καμία αλλαγή χωρίς λόγο', () => {
+    expect(buildClaimPdfName({ ...base, total: 40, payable: 40, paidAmount: 40 })).toContain('_40,00.pdf')
+  })
+
+  it('η πληρωμή κερδίζει τη θέση του ζεύγους από την προκαταβολή', () => {
+    // Μία θέση, δύο υποψήφιοι: η τράπεζα χρέωσε 50, άρα 50 πρέπει να φτάσει
+    const name = buildClaimPdfName({ ...base, total: 120, payable: 96, paidAmount: 50 })
+    expect(name).toContain('_96,00→50,00.pdf')
+    expect(parseInvoiceFilename(name).amount).toBe(50)
+  })
+
+  it('αναγνωρίζει τη γραμμή εξοδολογίου από τον προμηθευτή', () => {
+    expect(isExpenseClaimSupplier('ΕΞΟΔΟΛΟΓΙΟ Στεργιανή Τσιαρβούλα')).toBe(true)
+    expect(isExpenseClaimSupplier('Alpha bank')).toBe(false)
+    expect(isExpenseClaimSupplier(null)).toBe(false)
+    expect(isExpenseClaimSupplier('ΕΞΟΔΟΛΟΓΙΑ ΑΕ')).toBe(false)
+  })
+})

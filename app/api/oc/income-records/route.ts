@@ -7,6 +7,7 @@ import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { parseInvoiceFilename, buildApprovedFilename } from '@/lib/invoiceFilename'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { financeWebApp } from '@/lib/financeWebApp'
 
 /**
  * Έσοδα ΧΩΡΙΣ απόδειξη — χορηγίες, επιχορηγήσεις, λοιπά.
@@ -24,17 +25,7 @@ const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN
 const WEBAPP_URL = process.env.FINANCE_SHEET_WEBAPP_URL
 const WEBAPP_SECRET = process.env.FINANCE_SHEET_WEBAPP_SECRET
 
-async function webApp(action: string, payload: Record<string, any>) {
-  const res = await fetch(WEBAPP_URL as string, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: WEBAPP_SECRET, action, ...payload }),
-    redirect: 'follow',
-    cache: 'no-store',
-  })
-  const text = await res.text()
-  try { return JSON.parse(text) } catch { return { ok: false, error: text.slice(0, 120) } }
-}
+const webApp = financeWebApp
 
 export async function POST(request: NextRequest) {
   const cookieStore = await cookies()
