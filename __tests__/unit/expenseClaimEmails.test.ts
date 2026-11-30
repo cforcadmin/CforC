@@ -131,3 +131,54 @@ describe('Εξοδολόγιο — το γράμμα «πληρώθηκε» λέ
     expect(html).not.toContain('αντί για')
   })
 })
+
+/**
+ * ΚΛΕΙΣΙΜΟ ΧΩΡΙΣ ΚΑΤΑΘΕΣΗ. Το κανονικό γράμμα λέει «τσέκαρε τον λογαριασμό
+ * σου» και «δύο εργάσιμες είναι το ανώτατο». Σε κατάθεση που δεν έγινε ποτέ
+ * αυτό στέλνει τον άνθρωπο στην τράπεζα και μετά στο τηλέφωνο, για λάθος που
+ * δεν υπάρχει. Ίδιο πρότυπο, άλλη μεσαία ενότητα.
+ */
+describe('εξοδολόγιο που έκλεισε χωρίς πληρωμή', () => {
+  const zero = {
+    firstName: 'Νατάσα', claimNumber: 'ΕΞ-2026-009', payable: '0,00 €',
+    claimed: '40,00 €', noPayment: true, differenceNote: 'Η προκαταβολή κάλυψε όλα τα έξοδα.',
+    accountHolder: 'Νατάσα Χάντα-Μάρτιν', bankName: 'Alpha Bank', ibanTail: '4609',
+    financerName: 'η Ταμίας',
+  }
+
+  it('το θέμα δεν υπόσχεται πληρωμή', () => {
+    const { subject } = expenseClaimPaidEmailHtml(zero)
+    expect(subject).toBe('Το εξοδολόγιο ΕΞ-2026-009 έκλεισε χωρίς πληρωμή')
+    expect(subject).not.toContain('στάλθηκε')
+  })
+
+  it('ΔΕΝ στέλνει κανέναν στην τράπεζα', () => {
+    const { html } = expenseClaimPaidEmailHtml(zero)
+    expect(html).not.toContain('τσέκαρε τον λογαριασμό σου')
+    expect(html).not.toContain('δύο εργάσιμες ημέρες είναι το ανώτατο')
+    expect(html).not.toContain('σχεδόν αμέσως')
+    expect(html).not.toContain('Η ΠΛΗΡΩΜΗ ΣΟΥ ΣΤΑΛΘΗΚΕ')
+  })
+
+  it('λέει τι ισχύει, τον λόγο, και πού να απευθυνθεί', () => {
+    const { html } = expenseClaimPaidEmailHtml(zero)
+    expect(html).toContain('ΤΟ ΕΞΟΔΟΛΟΓΙΟ ΣΟΥ ΕΚΛΕΙΣΕ')
+    expect(html).toContain('χωρίς να γίνει κατάθεση')
+    expect(html).toContain('Δεν χρειάζεται να κάνεις κάτι')
+    expect(html).toContain('δεν θα λάβεις άλλες υπενθυμίσεις')
+    expect(html).toContain('Η προκαταβολή κάλυψε όλα τα έξοδα.')
+    expect(html).toContain('finance@cultureforchange.net')
+  })
+
+  it('δεν αναφέρει τραπεζικό λογαριασμό — δεν στάλθηκε τίποτα εκεί', () => {
+    const { html } = expenseClaimPaidEmailHtml(zero)
+    expect(html).not.toContain('λογαριασμός που λήγει σε')
+  })
+
+  it('χωρίς τη σημαία, το γράμμα μένει ΑΚΡΙΒΩΣ όπως ήταν', () => {
+    const { html } = expenseClaimPaidEmailHtml({ ...zero, payable: '120,00 €', noPayment: false })
+    expect(html).toContain('Η ΠΛΗΡΩΜΗ ΣΟΥ ΣΤΑΛΘΗΚΕ')
+    expect(html).toContain('τσέκαρε τον λογαριασμό σου')
+    expect(html).toContain('λογαριασμός που λήγει σε 4609')
+  })
+})

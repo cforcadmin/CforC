@@ -2995,6 +2995,16 @@ export function expenseClaimPaidEmailHtml(opts: {
   claimed?: string | null
   /** true όταν κατατέθηκε ΠΕΡΙΣΣΟΤΕΡΟ από το εξοδολόγιο — αλλάζει τη φράση, όχι τη δομή */
   overpaid?: boolean
+  /**
+   * true όταν το εξοδολόγιο έκλεισε ΧΩΡΙΣ να φύγουν χρήματα (ποσό 0).
+   *
+   * Δεν είναι καλλωπισμός: το κανονικό γράμμα λέει «τσέκαρε τον λογαριασμό
+   * σου» και «δύο εργάσιμες είναι το ανώτατο». Σε κατάθεση που δεν έγινε
+   * ποτέ, αυτό στέλνει τον άνθρωπο να κοιτάζει τράπεζα και μετά να
+   * τηλεφωνεί για λάθος που δεν υπάρχει — δικό μας λάθος, χρεωμένο σε
+   * εκείνον. Ίδιο πρότυπο, άλλη μεσαία ενότητα.
+   */
+  noPayment?: boolean
   /** Γιατί η διαφορά — όπως το έγραψε ο/η Financer, προαιρετικό */
   differenceNote?: string | null
   accountHolder: string
@@ -3038,7 +3048,7 @@ export function expenseClaimPaidEmailHtml(opts: {
 </style>
 </head>
 <body class="ground" style="margin:0;padding:0;background-color:#F5F0EB;">
-<span style="display:none;font-size:1px;color:#F5F0EB;max-height:0;overflow:hidden;">${escapeHtml(opts.payable)} — έλεγξε τον λογαριασμό σου.</span>
+<span style="display:none;font-size:1px;color:#F5F0EB;max-height:0;overflow:hidden;">${opts.noPayment ? 'Δεν έγινε κατάθεση — δες τον λόγο μέσα.' : `${escapeHtml(opts.payable)} — έλεγξε τον λογαριασμό σου.`}</span>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="ground" style="background-color:#F5F0EB;">
 <tr><td align="center" style="padding:32px 12px 48px 12px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="paper" style="width:600px;max-width:600px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #E5E7EB;">
@@ -3046,14 +3056,14 @@ export function expenseClaimPaidEmailHtml(opts: {
     <td class="px" style="background-color:#FF8B6A;padding:36px 48px 32px 48px;">
       <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:1.6px;color:#FFFFFF;font-weight:bold;">CULTURE FOR CHANGE</div>
       <div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>
-      <div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:34px;color:#2D2D2D;font-weight:bold;">Η ΠΛΗΡΩΜΗ ΣΟΥ ΣΤΑΛΘΗΚΕ</div>
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:34px;color:#2D2D2D;font-weight:bold;">${opts.noPayment ? 'ΤΟ ΕΞΟΔΟΛΟΓΙΟ ΣΟΥ ΕΚΛΕΙΣΕ' : 'Η ΠΛΗΡΩΜΗ ΣΟΥ ΣΤΑΛΘΗΚΕ'}</div>
     </td>
   </tr>
   <tr>
     <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
       <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
-      <p style="margin:0 0 20px 0;">Η κατάθεση για το εξοδολόγιο
-      <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> έγινε.</p>
+      <p style="margin:0 0 20px 0;">${opts.noPayment ? 'Το εξοδολόγιο' : 'Η κατάθεση για το εξοδολόγιο'}
+      <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> ${opts.noPayment ? 'έκλεισε <strong>χωρίς να γίνει κατάθεση</strong>.' : 'έγινε.'}</p>
     </td>
   </tr>
   <tr>
@@ -3063,9 +3073,9 @@ export function expenseClaimPaidEmailHtml(opts: {
           <div style="font-size:12px;letter-spacing:1.2px;color:#FF8B6A;font-weight:bold;">ΠΟΣΟ</div>
           <div style="font-size:26px;line-height:34px;color:#2D2D2D;font-weight:bold;">${escapeHtml(opts.payable)}</div>
           ${opts.claimed ? `<div style="font-size:14px;line-height:22px;color:#C9552F;font-weight:bold;margin-top:2px;">αντί για ${escapeHtml(opts.claimed)} του εξοδολογίου</div>` : ''}
-          <div style="font-size:14px;line-height:22px;color:#5A5A5A;margin-top:6px;">
+          ${opts.noPayment ? '' : `<div style="font-size:14px;line-height:22px;color:#5A5A5A;margin-top:6px;">
             προς ${escapeHtml(opts.accountHolder)}${opts.bankName ? ` · ${escapeHtml(opts.bankName)}` : ''} · λογαριασμός που λήγει σε ${escapeHtml(opts.ibanTail)}
-          </div>
+          </div>`}
         </td></tr>
       </table>
     </td>
@@ -3073,11 +3083,14 @@ export function expenseClaimPaidEmailHtml(opts: {
   <tr>
     <td class="px ink" style="padding:24px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
       ${difference}
-      <p style="margin:0 0 14px 0;font-weight:bold;">Τι να περιμένεις</p>
+      ${opts.noPayment ? `<p style="margin:0 0 14px 0;font-weight:bold;">Τι σημαίνει αυτό</p>
+      <p style="margin:0 0 14px 0;"><strong>Δεν χρειάζεται να κάνεις κάτι</strong> και δεν χρειάζεται να περιμένεις κατάθεση — δεν θα φανεί τίποτα στον λογαριασμό σου.</p>
+      <p style="margin:0 0 20px 0;">Το εξοδολόγιο θεωρείται κλειστό και δεν θα λάβεις άλλες υπενθυμίσεις γι' αυτό.</p>
+      <p style="margin:0 0 20px 0;">Αν νομίζεις ότι έγινε λάθος, επικοινώνησε με` : `<p style="margin:0 0 14px 0;font-weight:bold;">Τι να περιμένεις</p>
       <p style="margin:0 0 14px 0;">Συνήθως τα χρήματα φαίνονται στον λογαριασμό σου <strong>σχεδόν αμέσως</strong>.</p>
       <p style="margin:0 0 14px 0;">Αν η κατάθεση έγινε <strong>Σαββατοκύριακο ή αργία</strong>, οι τράπεζες την επεξεργάζονται την επόμενη εργάσιμη — περίμενε ως τη Δευτέρα ή την Τρίτη.</p>
       <p style="margin:0 0 20px 0;">Σε κάθε περίπτωση, <strong>δύο εργάσιμες ημέρες είναι το ανώτατο</strong>.</p>
-      <p style="margin:0 0 20px 0;">Παρακαλούμε τσέκαρε τον λογαριασμό σου και, αν το ποσό δεν έχει φτάσει μέσα σε αυτό το διάστημα, επικοινώνησε με
+      <p style="margin:0 0 20px 0;">Παρακαλούμε τσέκαρε τον λογαριασμό σου και, αν το ποσό δεν έχει φτάσει μέσα σε αυτό το διάστημα, επικοινώνησε με`}
       ${escapeHtml(opts.financerName)} στο <a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a>${phone}, για να δούμε τι συμβαίνει.</p>
       <p style="margin:0 0 20px 0;">Ευχαριστούμε που κάλυψες αυτά τα έξοδα για το δίκτυο.</p>
       <p style="margin:0;">Φιλικά,</p>
@@ -3102,7 +3115,12 @@ export function expenseClaimPaidEmailHtml(opts: {
 </table>
 </body>
 </html>`
-  return { subject: `Η πληρωμή του εξοδολογίου ${opts.claimNumber} στάλθηκε — ${opts.payable}`, html }
+  return {
+    subject: opts.noPayment
+      ? `Το εξοδολόγιο ${opts.claimNumber} έκλεισε χωρίς πληρωμή`
+      : `Η πληρωμή του εξοδολογίου ${opts.claimNumber} στάλθηκε — ${opts.payable}`,
+    html,
+  }
 }
 
 /**

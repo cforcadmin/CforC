@@ -273,6 +273,9 @@ export async function POST(request: NextRequest) {
       payable: eur(paidAmount),
       claimed: isPartial || isOver ? eur(payable) : null,
       overpaid: isOver,
+      // Μηδέν = έκλεισε χωρίς κατάθεση. Το γράμμα αλλάζει μεσαία ενότητα:
+      // δεν στέλνει κανέναν να περιμένει χρήματα που δεν ξεκίνησαν ποτέ.
+      noPayment: paidAmount === 0,
       differenceNote: isPartial || isOver ? note : null,
       accountHolder: claim.AccountHolder || claim.MemberName,
       bankName: claim.BankName || null,
