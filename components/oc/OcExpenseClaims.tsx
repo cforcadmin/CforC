@@ -353,9 +353,14 @@ export default function OcExpenseClaims() {
                     // Financer καταχωρεί ψέματα για να περάσει η οθόνη.
                     // Το ΜΗΔΕΝ είναι έγκυρο: εξοδολόγιο που κλείνει χωρίς να
                     // φύγουν χρήματα. Μόνο το αρνητικό και το άδειο μένουν έξω.
-                    const valid = Number.isFinite(amt) && amt >= 0
-                    const partial = valid && amt < c.payable - 0.004
-                    const over = valid && amt > c.payable + 0.004
+                    const amountOk = Number.isFinite(amt) && amt >= 0
+                    const partial = amountOk && amt < c.payable - 0.004
+                    const over = amountOk && amt > c.payable + 0.004
+                    // Με ποσό 0 η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ: είναι η μόνη
+                    // εξήγηση που θα πάρει το μέλος. Χωρίς αυτήν το γράμμα λέει
+                    // «έκλεισε χωρίς κατάθεση» και σωπαίνει στο «γιατί».
+                    const needsNote = amountOk && amt === 0 && !confirmPay.note.trim()
+                    const valid = amountOk && !needsNote
                     return (
                       <div className="mt-4 rounded-xl border border-coral/40 bg-coral/5 dark:bg-coral/10 p-4">
                         <p className="text-sm font-bold text-charcoal dark:text-gray-100">Επιβεβαίωση κατάθεσης</p>
@@ -367,16 +372,16 @@ export default function OcExpenseClaims() {
                             Ποσό που κατατέθηκε (€)
                             <input type="text" inputMode="decimal" value={confirmPay.amount}
                               onChange={e => setConfirmPay(p => p && ({ ...p, amount: e.target.value }))}
-                              aria-invalid={!valid}
+                              aria-invalid={!amountOk}
                               className={`mt-1 block w-36 rounded-lg border px-3 py-2 text-base font-bold text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800 notranslate ${
-                                valid ? 'border-gray-300 dark:border-gray-600' : 'border-red-500'
+                                amountOk ? 'border-gray-300 dark:border-gray-600' : 'border-red-500'
                               }`} />
                           </label>
                           <span className="text-xs text-gray-500 dark:text-gray-400 pb-2.5 notranslate">
                             εξοδολόγιο: {money(c.payable)} €
                           </span>
                         </div>
-                        {!valid && (
+                        {!amountOk && (
                           <p className="text-xs text-red-600 dark:text-red-400 mt-1.5">
                             Γράψε ποσό — 0 ή μεγαλύτερο.
                           </p>
@@ -392,11 +397,11 @@ export default function OcExpenseClaims() {
                             κατάθεση» και δείχνει την αιτιολόγηση ως τη ΜΟΝΗ εξήγηση.
                             Χωρίς αυτήν, το μέλος μένει με ένα «γιατί» αναπάντητο. */}
                         {partial && amt === 0 && (
-                          <p className="text-xs text-amber-800 dark:text-amber-200 mt-1.5">
+                          <p className={`text-xs mt-1.5 ${needsNote ? 'text-red-600 dark:text-red-400' : 'text-amber-800 dark:text-amber-200'}`}>
                             Κλείσιμο χωρίς πληρωμή: το email θα λέει ότι δεν έγινε κατάθεση.{' '}
-                            {confirmPay.note.trim()
-                              ? 'Η αιτιολόγησή σου μπαίνει αυτούσια, ως «Γιατί δεν έγινε κατάθεση».'
-                              : <strong>Γράψε τον λόγο — είναι η μόνη εξήγηση που θα πάρει το μέλος.</strong>}
+                            {needsNote
+                              ? <strong>Η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ εδώ — είναι η μόνη εξήγηση που θα πάρει το μέλος.</strong>
+                              : 'Η αιτιολόγησή σου μπαίνει αυτούσια, ως «Γιατί δεν έγινε κατάθεση».'}
                           </p>
                         )}
                         {partial && amt !== 0 && (
@@ -405,11 +410,14 @@ export default function OcExpenseClaims() {
                           </p>
                         )}
                         <label className="block mt-3 text-xs font-bold text-gray-600 dark:text-gray-300">
-                          Αιτιολόγηση {partial || over ? '(προαιρετική — φαίνεται στο email)' : '(προαιρετική — εσωτερική σημείωση)'}
+                          Αιτιολόγηση {amt === 0 ? '(ΥΠΟΧΡΕΩΤΙΚΗ — φαίνεται στο email)' : partial || over ? '(προαιρετική — φαίνεται στο email)' : '(προαιρετική — εσωτερική σημείωση)'}
                           <textarea value={confirmPay.note} rows={2}
                             onChange={e => setConfirmPay(p => p && ({ ...p, note: e.target.value }))}
-                            placeholder={over ? 'π.χ. Συμπληρώνει τα τραπεζικά έξοδα που επιβάρυναν το μέλος.' : partial ? 'π.χ. Δεν καλύπτεται το γεύμα της 2ης ημέρας, σύμφωνα με τον κανονισμό εξόδων.' : ''}
-                            className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800" />
+                            placeholder={amt === 0 ? 'π.χ. Η προκαταβολή κάλυψε εξ ολοκλήρου τα έξοδα, οπότε δεν προκύπτει υπόλοιπο.' : over ? 'π.χ. Συμπληρώνει τα τραπεζικά έξοδα που επιβάρυναν το μέλος.' : partial ? 'π.χ. Δεν καλύπτεται το γεύμα της 2ης ημέρας, σύμφωνα με τον κανονισμό εξόδων.' : ''}
+                            aria-invalid={needsNote}
+                            className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800 ${
+                              needsNote ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+                            }`} />
                         </label>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <button type="button"

@@ -191,6 +191,29 @@ describe('μηδενική πληρωμή', () => {
     expect(puts[0].State).toBe('paid')
   })
 
+  it('ΧΩΡΙΣ αιτιολόγηση το μηδέν απορρίπτεται — και τίποτα δεν γράφεται', async () => {
+    const puts = strapiWith()
+    const r = await pay({ amount: 0 })
+    expect(r.status).toBe(400)
+    expect(r.json.error).toMatch(/αιτιολόγηση είναι υποχρεωτική/)
+    expect(puts).toHaveLength(0)
+    expect(sendOcEmail).not.toHaveBeenCalled()
+  })
+
+  it('κενή/μόνο-κενά αιτιολόγηση μετράει ως απούσα', async () => {
+    const puts = strapiWith()
+    expect((await pay({ amount: 0, note: '   ' })).status).toBe(400)
+    expect((await pay({ amount: 0, note: '' })).status).toBe(400)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('η υποχρέωση ισχύει ΜΟΝΟ στο μηδέν — τα άλλα ποσά περνούν χωρίς λόγο', async () => {
+    strapiWith()
+    expect((await pay({})).status).toBe(200)
+    expect((await pay({ amount: 25 })).status).toBe(200)
+    expect((await pay({ amount: 68.8, allowOver: true })).status).toBe(200)
+  })
+
   it('το email του μηδενός λέει το πραγματικό ποσό και τον λόγο', async () => {
     strapiWith()
     await pay({ amount: 0, note: 'Η προκαταβολή κάλυψε όλα τα έξοδα.' })

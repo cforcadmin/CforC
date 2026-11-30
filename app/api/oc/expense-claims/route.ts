@@ -228,6 +228,18 @@ export async function POST(request: NextRequest) {
   const isOver = paidAmount > payable
   const note = String(body?.note || '').trim().slice(0, 1000) || null
 
+  // ── Με ΜΗΔΕΝ, η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ.
+  //    Το γράμμα του μηδενός δεν συγκρίνει ποσά· λέει «έκλεισε χωρίς
+  //    κατάθεση» και από κάτω βάζει τον λόγο. Χωρίς λόγο, το μέλος παίρνει
+  //    γράμμα που ανακοινώνει ότι δεν πληρώνεται και σωπαίνει στο «γιατί» —
+  //    η χειρότερη εκδοχή και των δύο. Ο έλεγχος μένει ΚΑΙ εδώ, όχι μόνο
+  //    στην οθόνη: το φράγμα που ζει μόνο στον browser δεν είναι φράγμα.
+  if (paidAmount === 0 && !note) {
+    return NextResponse.json({
+      error: 'Με ποσό 0 η αιτιολόγηση είναι υποχρεωτική — είναι η μόνη εξήγηση που λαμβάνει το μέλος',
+    }, { status: 400 })
+  }
+
   const who = await strapi(`/members/${auth.memberId}?fields[0]=Name`)
   const r = await strapi(`/expense-claims/${id}`, 'PUT', {
     State: 'paid',
