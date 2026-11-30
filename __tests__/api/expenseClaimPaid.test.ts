@@ -18,7 +18,10 @@ jest.mock('next/headers', () => ({
   cookies: jest.fn(() => Promise.resolve({ get: jest.fn(() => undefined) })),
 }))
 const verifyToken = jest.fn()
-jest.mock('@/lib/auth', () => ({ get verifyToken() { return verifyToken } }))
+jest.mock('@/lib/auth', () => ({
+  get verifyToken() { return verifyToken },
+  generateExpenseClaimDueToken: (id: string) => `tok-${id}`,
+}))
 const resolveOcAccess = jest.fn()
 const getSeatHolder = jest.fn()
 jest.mock('@/lib/ocRoles', () => ({
@@ -27,9 +30,13 @@ jest.mock('@/lib/ocRoles', () => ({
 }))
 const sendOcEmail = jest.fn()
 const expenseClaimPaidEmailHtml = jest.fn()
+const expenseClaimDueEmailHtml = jest.fn()
 jest.mock('@/lib/ocEmails', () => ({
   get sendOcEmail() { return sendOcEmail },
   get expenseClaimPaidEmailHtml() { return expenseClaimPaidEmailHtml },
+  get expenseClaimDueEmailHtml() { return expenseClaimDueEmailHtml },
+  expenseClaimDueUrl: (t: string) => `https://cultureforchange.net/claim-due/${t}`,
+  CFORC_IBAN: 'GR71 0140 1420 1420 0232 0005 140',
   FINANCE_FROM: 'finance@cultureforchange.net',
   FINANCE_EMAIL: 'finance@cultureforchange.net',
   ADMIN_EMAIL: 'hello@cultureforchange.net',
@@ -84,6 +91,7 @@ beforeEach(() => {
   getSeatHolder.mockResolvedValue({ name: 'Ταμίας', email: 'finance@cultureforchange.net' })
   sendOcEmail.mockResolvedValue(true)
   expenseClaimPaidEmailHtml.mockReturnValue({ subject: 'θέμα', html: '<p>σώμα</p>' })
+  expenseClaimDueEmailHtml.mockReturnValue({ subject: 'οφειλή', html: '<p>σώμα</p>' })
 })
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks() })
 
@@ -222,5 +230,62 @@ describe('μηδενική πληρωμή', () => {
     expect(opts.claimed).toContain('40,00')
     expect(opts.overpaid).toBe(false)
     expect(opts.differenceNote).toBe('Η προκαταβολή κάλυψε όλα τα έξοδα.')
+  })
+})
+
+/**
+ * ΑΝΤΙΣΤΡΟΦΗ ΕΚΚΑΘΑΡΙΣΗ — το μέλος οφείλει.
+ *
+ * Αρνητικό έξοδο δεν υπάρχει: αν γραφόταν −30 ως γραμμή εξόδου θα αφαιρούσε
+ * από τα ΕΞΟΔΑ του μήνα (τα έξοδα δεν μειώθηκαν — αποκτήσαμε απαίτηση) και
+ * δεν θα ταίριαζε ΠΟΤΕ με τράπεζα, γιατί τα 30 θα έρθουν ως ΠΙΣΤΩΣΗ.
+ * Χωρίζεται: πληρώθηκε 0, οφείλει 30.
+ */
+describe('αντίστροφη εκκαθάριση — οφειλή μέλους', () => {
+  it('ΧΩΡΙΣ allowDue απορρίπτεται και τίποτα δεν γράφεται', async () => {
+    const puts = strapiWith()
+    const r = await pay({ amount: -30, note: 'Είχες λάβει 70 € μετρητά.' })
+    expect(r.status).toBe(400)
+    expect(r.json.error).toMatch(/δεν επιβεβαιώθηκε/)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('ΜΕ allowDue: πληρώνεται 0 και αποθηκεύεται η οφειλή — ποτέ αρνητικό ποσό', async () => {
+    const puts = strapiWith()
+    const r = await pay({ amount: -30, allowDue: true, note: 'Είχες λάβει 70 € μετρητά.' })
+    expect(r.status).toBe(200)
+    expect(r.json.due).toBe(30)
+    expect(r.json.paidAmount).toBe(0)
+    expect(r.json.partial).toBe(false)
+    expect(puts[0].DueFromMember).toBe(30)
+    expect(puts[0].PaidAmount).toBe(0)
+    // Καμία άθροιση εξόδων δεν πρέπει να δει μείον
+    expect(puts[0].DueFromMember).toBeGreaterThan(0)
+  })
+
+  it('η αιτιολόγηση είναι υποχρεωτική και εδώ', async () => {
+    const puts = strapiWith()
+    const r = await pay({ amount: -30, allowDue: true })
+    expect(r.status).toBe(400)
+    expect(r.json.error).toMatch(/υποχρεωτική/)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('στέλνεται το γράμμα της ΟΦΕΙΛΗΣ, όχι το «η πληρωμή σου στάλθηκε»', async () => {
+    strapiWith()
+    await pay({ amount: -30, allowDue: true, note: 'Συμψηφισμός μετρητών.' })
+    expect(expenseClaimPaidEmailHtml).not.toHaveBeenCalled()
+    expect(expenseClaimDueEmailHtml).toHaveBeenCalled()
+    const opts = expenseClaimDueEmailHtml.mock.calls[0][0]
+    expect(opts.due).toContain('30,00')
+    expect(opts.claimed).toContain('40,00')
+    expect(opts.reason).toBe('Συμψηφισμός μετρητών.')
+    expect(opts.link).toContain('/claim-due/')
+  })
+
+  it('το αρνητικό δεν ξεφεύγει ως υπερπληρωμή με allowOver', async () => {
+    const puts = strapiWith()
+    expect((await pay({ amount: -30, allowOver: true, note: 'x' })).status).toBe(400)
+    expect(puts).toHaveLength(0)
   })
 })

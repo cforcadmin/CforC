@@ -142,12 +142,18 @@ export default function OcExpenseClaims() {
   /** «1.234,56» ή «1234.56» → 1234.56· NaN όταν δεν είναι ποσό */
   const parseAmount = (s: string) => Number(String(s).trim().replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '') || 'x')
   const parseAmountLoose = (s: string) => {
-    // Δέχεται και «120.50» (τελεία ως δεκαδικό) και «1.234,56» (ελληνική μορφή)
+    // Δέχεται και «120.50» (τελεία ως δεκαδικό) και «1.234,56» (ελληνική μορφή).
+    // ΤΟ ΜΕΙΟΝ ΚΡΑΤΙΕΤΑΙ ΧΩΡΙΣΤΑ: το `[^\d.]` το έτρωγε, οπότε «-30» γινόταν
+    // «30» — χρέωση 30 € θα καταχωρούνταν ως πληρωμή 30 €, στην ανάποδη
+    // κατεύθυνση και χωρίς καμία ένδειξη.
     const t = String(s).trim()
-    return /,/.test(t) ? parseAmount(t) : Number(t.replace(/[^\d.]/g, '') || 'x')
+    const neg = /^-/.test(t)
+    const body = t.replace(/^-\s*/, '')
+    const v = /,/.test(body) ? parseAmount(body) : Number(body.replace(/[^\d.]/g, '') || 'x')
+    return Number.isFinite(v) ? (neg ? -v : v) : v
   }
 
-  async function markPaid(claim: PendingClaim, amount: number, note: string, allowOver = false) {
+  async function markPaid(claim: PendingClaim, amount: number, note: string, gate: { allowOver?: boolean; allowDue?: boolean } = {}) {
     setBusy(claim.id)
     setError(null)
     setConfirmOver(null)
@@ -156,12 +162,18 @@ export default function OcExpenseClaims() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         // Το `allowOver` ταξιδεύει ΜΟΝΟ από το παράθυρο επιβεβαίωσης: ο
         // server αρνείται ποσό πάνω από το εξοδολόγιο χωρίς αυτό.
-        body: JSON.stringify({ id: claim.id, action: 'paid', amount, note: note.trim() || undefined, ...(allowOver && { allowOver: true }) }),
+        body: JSON.stringify({ id: claim.id, action: 'paid', amount, note: note.trim() || undefined, ...(gate.allowOver && { allowOver: true }), ...(gate.allowDue && { allowDue: true }) }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json?.error || 'Αποτυχία')
       setConfirmPay(null)
-      if (json?.emailSent === false) setError(`Η πληρωμή του ${json?.claimNumber || claim.claimNumber} καταχωρήθηκε, αλλά το email στο μέλος ΔΕΝ στάλθηκε.`)
+      if (json?.emailSent === false) {
+        setError(json?.due
+          ? `Η χρέωση του ${json?.claimNumber || claim.claimNumber} καταχωρήθηκε, αλλά το email ΔΕΝ στάλθηκε — το μέλος δεν ξέρει ότι οφείλει.`
+          : `Η πληρωμή του ${json?.claimNumber || claim.claimNumber} καταχωρήθηκε, αλλά το email στο μέλος ΔΕΝ στάλθηκε.`)
+      } else if (json?.renameWarning) {
+        setError(json.renameWarning)
+      }
       load()
     } catch (err: any) {
       setError(err?.message || 'Κάτι πήγε στραβά')
@@ -355,13 +367,16 @@ export default function OcExpenseClaims() {
                     // Financer καταχωρεί ψέματα για να περάσει η οθόνη.
                     // Το ΜΗΔΕΝ είναι έγκυρο: εξοδολόγιο που κλείνει χωρίς να
                     // φύγουν χρήματα. Μόνο το αρνητικό και το άδειο μένουν έξω.
-                    const amountOk = Number.isFinite(amt) && amt >= 0
-                    const partial = amountOk && amt < c.payable - 0.004
+                    // ΑΡΝΗΤΙΚΟ = το μέλος οφείλει. Δεν είναι πληρωμή με μείον:
+                    // κλείνει στα 0 στα έξοδα και γεννά απαίτηση.
+                    const amountOk = Number.isFinite(amt)
+                    const due = amountOk && amt < -0.004
+                    const partial = amountOk && !due && amt < c.payable - 0.004
                     const over = amountOk && amt > c.payable + 0.004
                     // Με ποσό 0 η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ: είναι η μόνη
                     // εξήγηση που θα πάρει το μέλος. Χωρίς αυτήν το γράμμα λέει
                     // «έκλεισε χωρίς κατάθεση» και σωπαίνει στο «γιατί».
-                    const needsNote = amountOk && amt === 0 && !confirmPay.note.trim()
+                    const needsNote = amountOk && (amt === 0 || due) && !confirmPay.note.trim()
                     const valid = amountOk && !needsNote
                     return (
                       <div className="mt-4 rounded-xl border border-coral/40 bg-coral/5 dark:bg-coral/10 p-4">
@@ -385,7 +400,7 @@ export default function OcExpenseClaims() {
                         </div>
                         {!amountOk && (
                           <p className="text-xs text-red-600 dark:text-red-400 mt-1.5">
-                            Γράψε ποσό — 0 ή μεγαλύτερο.
+                            Γράψε ποσό — αριθμό. Αρνητικό σημαίνει ότι οφείλει το μέλος.
                           </p>
                         )}
                         {/* Υπερπληρωμή: ΠΡΟΕΙΔΟΠΟΙΗΣΗ, όχι φράγμα. Το κουμπί
@@ -398,6 +413,13 @@ export default function OcExpenseClaims() {
                         {/* Στο ΜΗΔΕΝ το email δεν συγκρίνει ποσά — λέει «δεν έγινε
                             κατάθεση» και δείχνει την αιτιολόγηση ως τη ΜΟΝΗ εξήγηση.
                             Χωρίς αυτήν, το μέλος μένει με ένα «γιατί» αναπάντητο. */}
+                        {due && (
+                          <p className={`text-xs mt-1.5 ${needsNote ? 'text-red-600 dark:text-red-400' : 'text-amber-800 dark:text-amber-200'}`}>
+                            <strong>Αντίστροφη εκκαθάριση: το μέλος οφείλει {money(Math.abs(amt))} €.</strong>{' '}
+                            Δεν φεύγουν χρήματα· το εξοδολόγιο κλείνει στα 0 και στέλνεται γράμμα με σύνδεσμο για κατάθεση και αποδεικτικό.{' '}
+                            {needsNote && <strong>Η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ.</strong>}
+                          </p>
+                        )}
                         {partial && amt === 0 && (
                           <p className={`text-xs mt-1.5 ${needsNote ? 'text-red-600 dark:text-red-400' : 'text-amber-800 dark:text-amber-200'}`}>
                             Κλείσιμο χωρίς πληρωμή: το email θα λέει ότι δεν έγινε κατάθεση.{' '}
@@ -412,10 +434,10 @@ export default function OcExpenseClaims() {
                           </p>
                         )}
                         <label className="block mt-3 text-xs font-bold text-gray-600 dark:text-gray-300">
-                          Αιτιολόγηση {amt === 0 ? '(ΥΠΟΧΡΕΩΤΙΚΗ — φαίνεται στο email)' : partial || over ? '(προαιρετική — φαίνεται στο email)' : '(προαιρετική — εσωτερική σημείωση)'}
+                          Αιτιολόγηση {amt === 0 || due ? '(ΥΠΟΧΡΕΩΤΙΚΗ — φαίνεται στο email)' : partial || over ? '(προαιρετική — φαίνεται στο email)' : '(προαιρετική — εσωτερική σημείωση)'}
                           <textarea value={confirmPay.note} rows={2}
                             onChange={e => setConfirmPay(p => p && ({ ...p, note: e.target.value }))}
-                            placeholder={amt === 0 ? 'π.χ. Η προκαταβολή κάλυψε εξ ολοκλήρου τα έξοδα, οπότε δεν προκύπτει υπόλοιπο.' : over ? 'π.χ. Συμπληρώνει τα τραπεζικά έξοδα που επιβάρυναν το μέλος.' : partial ? 'π.χ. Δεν καλύπτεται το γεύμα της 2ης ημέρας, σύμφωνα με τον κανονισμό εξόδων.' : ''}
+                            placeholder={due ? 'π.χ. Είχες λάβει 70 € μετρητά πριν τη δράση και τα έξοδα ήταν 40 €.' : amt === 0 ? 'π.χ. Η προκαταβολή κάλυψε εξ ολοκλήρου τα έξοδα, οπότε δεν προκύπτει υπόλοιπο.' : over ? 'π.χ. Συμπληρώνει τα τραπεζικά έξοδα που επιβάρυναν το μέλος.' : partial ? 'π.χ. Δεν καλύπτεται το γεύμα της 2ης ημέρας, σύμφωνα με τον κανονισμό εξόδων.' : ''}
                             aria-invalid={needsNote}
                             className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800 ${
                               needsNote ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
@@ -425,14 +447,15 @@ export default function OcExpenseClaims() {
                           <button type="button"
                             onClick={() => {
                               const rounded = Math.round(amt * 100) / 100
-                              if (over) setConfirmOver({ claim: c, amount: rounded, note: confirmPay.note })
+                              if (over || due) setConfirmOver({ claim: c, amount: rounded, note: confirmPay.note })
                               else markPaid(c, rounded, confirmPay.note)
                             }}
                             disabled={!valid || busy === c.id}
                             className={`text-white font-bold rounded-full px-5 py-2 text-sm transition-colors disabled:opacity-50 ${
-                              over ? 'bg-amber-600 hover:bg-amber-700' : 'bg-coral hover:bg-coral/90'
+                              due ? 'bg-red-600 hover:bg-red-700' : over ? 'bg-amber-600 hover:bg-amber-700' : 'bg-coral hover:bg-coral/90'
                             }`}>
                             {busy === c.id ? 'Καταχώρηση…'
+                              : due ? `Χρέωση ${money(Math.abs(amt))} € στο μέλος + email`
                               : amt === 0 ? 'Κλείσιμο χωρίς πληρωμή + email'
                                 : partial || over ? `Πληρώθηκε ${money(amt)} € + email` : 'Πληρώθηκε ολόκληρο + email'}
                           </button>
@@ -581,17 +604,37 @@ export default function OcExpenseClaims() {
           διαβάζεται λάθος στα γρήγορα, το «+28,80 €» όχι. */}
       <ConfirmationModal
         isOpen={confirmOver !== null}
-        variant="warning"
-        title="Πληρώνεις περισσότερα από το εξοδολόγιο"
+        variant={confirmOver && confirmOver.amount < 0 ? 'danger' : 'warning'}
+        title={confirmOver && confirmOver.amount < 0
+          ? 'Χρεώνεις το μέλος — δεν το πληρώνεις'
+          : 'Πληρώνεις περισσότερα από το εξοδολόγιο'}
         message={confirmOver
-          ? `Το εξοδολόγιο ${confirmOver.claim.claimNumber} ζητά ${money(confirmOver.claim.payable)} €. Εσύ καταχωρείς ${money(confirmOver.amount)} €.`
+          ? confirmOver.amount < 0
+            ? `Το ${confirmOver.claim.claimNumber} ζητούσε ${money(confirmOver.claim.payable)} €. Αντί να πληρωθεί, το μέλος θα κληθεί να καταθέσει ${money(Math.abs(confirmOver.amount))} €.`
+            : `Το εξοδολόγιο ${confirmOver.claim.claimNumber} ζητά ${money(confirmOver.claim.payable)} €. Εσύ καταχωρείς ${money(confirmOver.amount)} €.`
           : ''}
-        confirmText={confirmOver ? `Ναι, ${money(confirmOver.amount)} €` : 'Ναι'}
+        confirmText={confirmOver
+          ? confirmOver.amount < 0 ? `Ναι, χρέωσε ${money(Math.abs(confirmOver.amount))} €` : `Ναι, ${money(confirmOver.amount)} €`
+          : 'Ναι'}
         cancelText="Όχι, πίσω"
         onCancel={() => setConfirmOver(null)}
-        onConfirm={() => confirmOver && markPaid(confirmOver.claim, confirmOver.amount, confirmOver.note, true)}
+        onConfirm={() => confirmOver && markPaid(
+          confirmOver.claim, confirmOver.amount, confirmOver.note,
+          confirmOver.amount < 0 ? { allowDue: true } : { allowOver: true },
+        )}
       >
-        {confirmOver && (
+        {confirmOver && confirmOver.amount < 0 && (
+          <div className="rounded-xl bg-red-500/10 border border-red-500/40 px-4 py-3 text-sm text-charcoal dark:text-gray-100">
+            <p className="font-bold text-red-700 dark:text-red-300 notranslate">
+              Το μέλος οφείλει {money(Math.abs(confirmOver.amount))} €
+            </p>
+            <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+              Θα λάβει γράμμα με τον λόγο, το IBAN του σωματείου και σύνδεσμο για να ανεβάσει αποδεικτικό.
+              Στα έξοδα του μήνα το εξοδολόγιο κλείνει στα 0,00 € — η οφειλή γίνεται ΕΣΟΔΟ όταν εισπραχθεί.
+            </p>
+          </div>
+        )}
+        {confirmOver && confirmOver.amount >= 0 && (
           <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-3 text-sm text-charcoal dark:text-gray-100 notranslate">
             <p className="font-bold text-amber-800 dark:text-amber-200">
               +{money(confirmOver.amount - confirmOver.claim.payable)} € πάνω από το εξοδολόγιο

@@ -75,6 +75,16 @@ const SITE_URL = PUBLIC_SITE_URL
 /** Εσωτερική διεύθυνση οικονομικών ειδοποιήσεων */
 export const FINANCE_EMAIL = 'finance@cultureforchange.net'
 
+/**
+ * Ο λογαριασμός του σωματείου.
+ *
+ * Το ίδιο IBAN είναι ΚΑΡΦΩΤΟ σε πέντε πρότυπα παραπάνω — δεν τα αγγίζω εδώ
+ * (ζωντανά γράμματα, καμία οπτική επαλήθευση), αλλά ούτε προσθέτω έκτο
+ * αντίγραφο. Η επόμενη αλλαγή τραπεζικού λογαριασμού πρέπει να περάσει από
+ * ΟΛΑ: grep «GR7101401420» πριν αγγίξεις το πρώτο.
+ */
+export const CFORC_IBAN = 'GR71 0140 1420 1420 0232 0005 140'
+
 /** ⟨ΓΙΑ ΟΡΙΣΤΙΚΟΠΟΙΗΣΗ⟩ — ερωτηματολόγιο αποχώρησης */
 export const EXIT_QUESTIONNAIRE_URL = '⟨QUESTIONNAIRE_URL⟩'
 
@@ -2986,6 +2996,126 @@ export function expenseClaimReminderEmailHtml(opts: {
  * Δεν αυτοματοποιούμε τίποτα περισσότερο: αν κάτι δεν πήγε καλά, μιλούν
  * δύο άνθρωποι μεταξύ τους.
  */
+/**
+ * Η ΕΚΚΑΘΑΡΙΣΗ ΓΥΡΙΣΕ ΑΝΑΠΟΔΑ — το μέλος οφείλει στο σωματείο.
+ *
+ * Σπάνιο αλλά υπαρκτό: συμψηφισμός που δεν φαίνεται στο σύστημα, μετρητά
+ * που είχαν δοθεί νωρίτερα. Το γράμμα κάνει ΔΥΟ πράγματα και τίποτα άλλο:
+ * λέει ΓΙΑΤΙ (με τα λόγια του Ταμία — είναι η μόνη εξήγηση που υπάρχει) και
+ * δίνει τον τρόπο να κλείσει, με τον ίδιο υπογεγραμμένο σύνδεσμο και το
+ * ΥΠΟΧΡΕΩΤΙΚΟ αποδεικτικό που ήδη χρησιμοποιούν οι συνδρομές.
+ *
+ * Το αποδεικτικό δεν είναι τυπικότητα: το σκέτο κουμπί «πλήρωσα» πατήθηκε
+ * καλόπιστα ενώ η τράπεζα είχε γυρίσει πίσω τα χρήματα.
+ */
+export function expenseClaimDueEmailHtml(opts: {
+  firstName: string
+  claimNumber: string
+  /** Πόσα οφείλει, μορφοποιημένα με το € */
+  due: string
+  /** Τι ζητούσε το εξοδολόγιο, μορφοποιημένα */
+  claimed: string
+  /** Ο λόγος, όπως τον έγραψε ο/η Financer — ΥΠΟΧΡΕΩΤΙΚΟΣ στη διαδρομή */
+  reason: string
+  iban: string
+  link: string
+  financerName: string
+  financerPhone?: string | null
+}): { subject: string; html: string } {
+  const phone = opts.financerPhone
+    ? ` ή τηλεφωνικά στο <span style="white-space:nowrap;">${escapeHtml(opts.financerPhone)}</span>`
+    : ''
+  const html = `<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Εκκρεμεί ποσό από το εξοδολόγιό σου</title>
+<style>
+  :root{color-scheme:light only;supported-color-schemes:light only;}
+  @media only screen and (max-width:620px){ .px{padding-left:24px !important;padding-right:24px !important;} }
+  @media (prefers-color-scheme: dark){
+    .paper{background-color:#FFFFFF !important;}
+    .ground{background-color:#F5F0EB !important;}
+    .ink, .ink *{color:#2D2D2D !important;}
+    .panel{background-color:#F5F0EB !important;}
+  }
+</style>
+</head>
+<body class="ground" style="margin:0;padding:0;background-color:#F5F0EB;">
+<span style="display:none;font-size:1px;color:#F5F0EB;max-height:0;overflow:hidden;">${escapeHtml(opts.due)} — δες τον λόγο και τον τρόπο μέσα.</span>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="ground" style="background-color:#F5F0EB;">
+<tr><td align="center" style="padding:32px 12px 48px 12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="paper" style="width:600px;max-width:600px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #E5E7EB;">
+  <tr>
+    <td class="px" style="background-color:#FF8B6A;padding:36px 48px 32px 48px;">
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:1.6px;color:#FFFFFF;font-weight:bold;">CULTURE FOR CHANGE</div>
+      <div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:34px;color:#2D2D2D;font-weight:bold;">ΕΚΚΡΕΜΕΙ ΕΝΑ ΠΟΣΟ</div>
+    </td>
+  </tr>
+  <tr>
+    <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Το εξοδολόγιο
+      <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> εκκαθαρίστηκε και,
+      μετά τον υπολογισμό, <strong>δεν προκύπτει ποσό προς εσένα</strong> — αντίθετα, εκκρεμεί ποσό <strong>προς το σωματείο</strong>.</p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:8px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="panel" style="background-color:#F5F0EB;border-radius:16px;">
+        <tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;">
+          <div style="font-size:12px;letter-spacing:1.2px;color:#FF8B6A;font-weight:bold;">ΠΟΣΟ ΠΟΥ ΕΚΚΡΕΜΕΙ</div>
+          <div style="font-size:26px;line-height:34px;color:#2D2D2D;font-weight:bold;">${escapeHtml(opts.due)}</div>
+          <div style="font-size:14px;line-height:22px;color:#5A5A5A;margin-top:6px;">το εξοδολόγιο ζητούσε ${escapeHtml(opts.claimed)}</div>
+        </td></tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td class="px ink" style="padding:24px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 6px 0;font-weight:bold;">Γιατί</p>
+      <p style="margin:0 0 20px 0;">${escapeHtml(opts.reason)}</p>
+      <p style="margin:0 0 6px 0;font-weight:bold;">Πώς κλείνει</p>
+      <p style="margin:0 0 14px 0;">Κατάθεσε το ποσό στον λογαριασμό του σωματείου και ανέβασε το αποδεικτικό από τον παρακάτω σύνδεσμο.</p>
+      <p style="margin:0 0 20px 0;font-family:'Courier New',Courier,monospace;font-size:15px;">${escapeHtml(opts.iban)}</p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:8px 48px 24px 48px;" align="center">
+      <a href="${escapeHtml(opts.link)}" style="display:inline-block;background-color:#FF8B6A;color:#2D2D2D;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:16px 32px;border-radius:999px;">Ανέβασε το αποδεικτικό</a>
+    </td>
+  </tr>
+  <tr>
+    <td class="px ink" style="padding:0 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 20px 0;">Αν νομίζεις ότι έγινε λάθος στον υπολογισμό, μην καταθέσεις τίποτα — γράψε πρώτα στην ${escapeHtml(opts.financerName)} στο <a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a>${phone}, για να το δούμε μαζί.</p>
+      <p style="margin:0;">Φιλικά,</p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:16px 48px 36px 48px;font-family:Arial,Helvetica,sans-serif;">
+      <div style="height:1px;background-color:#E5E7EB;">&nbsp;</div>
+      <div style="height:18px;font-size:0;">&nbsp;</div>
+      <div style="font-size:17px;line-height:24px;color:#2D2D2D;font-weight:bold;">${escapeHtml(opts.financerName)}</div>
+      <div style="font-size:15px;line-height:22px;color:#5A5A5A;">Οικονομικά — Culture for Change</div>
+      <div style="font-size:15px;line-height:22px;"><a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a></div>
+    </td>
+  </tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`
+  return { subject: `Εκκρεμεί ${opts.due} από το εξοδολόγιο ${opts.claimNumber}`, html }
+}
+
+/** Ο σύνδεσμος «πλήρωσα ό,τι οφείλω από το εξοδολόγιο» */
+export function expenseClaimDueUrl(token: string): string {
+  return `${SITE_URL}/claim-due/${encodeURIComponent(token)}`
+}
+
 export function expenseClaimPaidEmailHtml(opts: {
   firstName: string
   claimNumber: string

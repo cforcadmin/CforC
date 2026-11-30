@@ -60,12 +60,17 @@ interface ExitSurveyPayload {
   type: 'exit-survey'
 }
 
+interface ExpenseClaimDuePayload {
+  claimId: string
+  type: 'claim-due'
+}
+
 interface RenewalClaimPayload {
   memberId: string
   type: 'renewal-claim'
 }
 
-type TokenPayload = SessionPayload | MagicLinkPayload | NewsletterPayload | PaymentClaimPayload | ExitSurveyPayload | RenewalClaimPayload
+type TokenPayload = SessionPayload | MagicLinkPayload | NewsletterPayload | PaymentClaimPayload | ExitSurveyPayload | RenewalClaimPayload | ExpenseClaimDuePayload
 
 export function generateSessionToken(memberId: string, email: string): string {
   const payload: SessionPayload = {
@@ -116,6 +121,19 @@ export function generateNewsletterToken(email: string, firstName?: string, lastN
 /** Signed single-purpose link: «δήλωσα ότι πλήρωσα» — carries only the application id */
 export function generatePaymentClaimToken(applicationId: string): string {
   const payload: PaymentClaimPayload = { applicationId, type: 'payment-claim' }
+  const options: SignOptions = { algorithm: 'HS256', expiresIn: PAYMENT_CLAIM_EXPIRES_IN }
+  return jwt.sign(payload, getJwtSecret(), options)
+}
+
+/**
+ * Signed single-purpose link: «πλήρωσα ό,τι οφείλω από το εξοδολόγιο».
+ *
+ * Η εκκαθάριση μπορεί να γυρίσει ανάποδα — το μέλος οφείλει αντί να
+ * πληρωθεί. Φέρει ΜΟΝΟ το id του εξοδολογίου: ο σύνδεσμος ταξιδεύει σε
+ * email και δεν πρέπει να ανοίγει τίποτε άλλο.
+ */
+export function generateExpenseClaimDueToken(claimId: string): string {
+  const payload: ExpenseClaimDuePayload = { claimId, type: 'claim-due' }
   const options: SignOptions = { algorithm: 'HS256', expiresIn: PAYMENT_CLAIM_EXPIRES_IN }
   return jwt.sign(payload, getJwtSecret(), options)
 }

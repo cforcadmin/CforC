@@ -8,7 +8,8 @@ import { paidAmountOf, buildClaimPdfName } from '@/lib/expenseClaims'
 import { financeWebApp } from '@/lib/financeWebApp'
 import { currentMonthAthens } from '@/lib/ocMonths'
 import { getSeatHolder } from '@/lib/ocRoles'
-import { sendOcEmail, expenseClaimPaidEmailHtml, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
+import { sendOcEmail, expenseClaimPaidEmailHtml, expenseClaimDueEmailHtml, expenseClaimDueUrl, CFORC_IBAN, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
+import { generateExpenseClaimDueToken } from '@/lib/auth'
 import { reArchiveExpenseClaim } from '@/lib/expenseClaimReArchive'
 import { strapiFetch } from '@/lib/strapiFetch'
 
@@ -217,22 +218,37 @@ export async function POST(request: NextRequest) {
   const payable = Math.round((Number(claim.Payable) || 0) * 100) / 100
   const rawAmount = body?.amount
   let paidAmount = payable
+  /** Πόσα οφείλει ΤΟ ΜΕΛΟΣ σ' εμάς — θετικός αριθμός, 0 όταν δεν οφείλει */
+  let dueFromMember = 0
   if (rawAmount !== undefined && rawAmount !== null && String(rawAmount).trim() !== '') {
     const n = Number(String(rawAmount).replace(',', '.'))
-    // ΤΟ ΜΗΔΕΝ ΕΠΙΤΡΕΠΕΤΑΙ: εξοδολόγιο που κλείνει χωρίς να φύγουν χρήματα
-    // (η προκαταβολή κάλυπτε τα πάντα, ή δεν αναγνωρίστηκε κανένα έξοδο).
-    // Χωρίς αυτό ο/η Financer δεν είχε τρόπο να το κλείσει — έμενε ανοιχτό
-    // και οι υπενθυμίσεις συνέχιζαν. Αρνητικό εξακολουθεί να μη σημαίνει τίποτα.
-    if (!Number.isFinite(n) || n < 0) {
+    // ΤΟ ΜΗΔΕΝ ΕΠΙΤΡΕΠΕΤΑΙ: εξοδολόγιο που κλείνει χωρίς να φύγουν χρήματα.
+    //
+    // ΚΑΙ ΤΟ ΑΡΝΗΤΙΚΟ: η εκκαθάριση μπορεί να γυρίσει ανάποδα — το μέλος
+    // οφείλει στο σωματείο αντί να πληρωθεί (συμψηφισμός που δεν φαίνεται
+    // στο σύστημα). Τότε ΔΕΝ είναι έξοδο με μείον: αρνητικό έξοδο δεν
+    // υπάρχει. Τα έξοδα κλείνουν στο ΜΗΔΕΝ και γεννιέται ΑΠΑΙΤΗΣΗ, που
+    // γίνεται ΕΣΟΔΟ όταν εισπραχθεί.
+    if (!Number.isFinite(n)) {
       return NextResponse.json({ error: 'Μη έγκυρο ποσό πληρωμής' }, { status: 400 })
     }
-    paidAmount = Math.round(n * 100) / 100
+    const rounded = Math.round(n * 100) / 100
+    if (rounded < 0 && body?.allowDue !== true) {
+      return NextResponse.json({
+        error: 'Η χρέωση του μέλους δεν επιβεβαιώθηκε',
+      }, { status: 400 })
+    }
+    // Το αρνητικό δεν αποθηκεύεται ΠΟΤΕ ως πληρωμή: χωρίζεται σε «πληρώθηκε
+    // 0» + «οφείλει |n|», ώστε καμία άθροιση εξόδων να μη δει μείον.
+    dueFromMember = rounded < 0 ? Math.round(Math.abs(rounded) * 100) / 100 : 0
+    paidAmount = rounded < 0 ? 0 : rounded
     if (paidAmount > payable && body?.allowOver !== true) {
       return NextResponse.json({ error: `Το ποσό ξεπερνά το εξοδολόγιο (${payable.toFixed(2).replace('.', ',')} €) και δεν επιβεβαιώθηκε` }, { status: 400 })
     }
   }
   const isPartial = paidAmount < payable
   const isOver = paidAmount > payable
+  const isDue = dueFromMember > 0
   const note = String(body?.note || '').trim().slice(0, 1000) || null
 
   // ── Με ΜΗΔΕΝ, η αιτιολόγηση είναι ΥΠΟΧΡΕΩΤΙΚΗ.
@@ -243,7 +259,9 @@ export async function POST(request: NextRequest) {
   //    στην οθόνη: το φράγμα που ζει μόνο στον browser δεν είναι φράγμα.
   if (paidAmount === 0 && !note) {
     return NextResponse.json({
-      error: 'Με ποσό 0 η αιτιολόγηση είναι υποχρεωτική — είναι η μόνη εξήγηση που λαμβάνει το μέλος',
+      error: isDue
+        ? 'Όταν το μέλος χρεώνεται, η αιτιολόγηση είναι υποχρεωτική — είναι η μόνη εξήγηση που θα λάβει'
+        : 'Με ποσό 0 η αιτιολόγηση είναι υποχρεωτική — είναι η μόνη εξήγηση που λαμβάνει το μέλος',
     }, { status: 400 })
   }
 
@@ -261,14 +279,19 @@ export async function POST(request: NextRequest) {
     // δουλεύει και η αποκλίνουσα αποτυγχάνει ΦΩΝΑΧΤΑ, αντί να σημειωθεί
     // «πληρωμένο» χωρίς το ποσό.
     ...((isPartial || isOver) && { PaidAmount: paidAmount }),
+    // Η απαίτηση ζει στο ίδιο εξοδολόγιο: μία εγγραφή για «πώς έκλεισε»,
+    // όχι δεύτερο αντικείμενο που θα ξεσυγχρονιστεί.
+    ...(isDue && { DueFromMember: dueFromMember }),
   })
   if (!r.ok) {
     console.error('oc/expense-claims: mark paid failed', r.status, JSON.stringify(r.json?.error || null))
     const detail = String(r.json?.error?.message || '')
     return NextResponse.json({
-      error: (isPartial || isOver) && /PaidAmount/i.test(detail)
-        ? `Το Strapi δεν δέχεται ακόμη το πεδίο PaidAmount — η ${isOver ? 'υπερπληρωμή' : 'μερική πληρωμή'} ΔΕΝ καταχωρήθηκε`
-        : 'Αποτυχία ενημέρωσης',
+      error: isDue && /DueFromMember/i.test(detail)
+        ? 'Το Strapi δεν δέχεται ακόμη το πεδίο DueFromMember — η χρέωση του μέλους ΔΕΝ καταχωρήθηκε (πρόσθεσέ το στο Content-Type Builder)'
+        : (isPartial || isOver) && /PaidAmount/i.test(detail)
+          ? `Το Strapi δεν δέχεται ακόμη το πεδίο PaidAmount — η ${isOver ? 'υπερπληρωμή' : 'μερική πληρωμή'} ΔΕΝ καταχωρήθηκε`
+          : 'Αποτυχία ενημέρωσης',
     }, { status: 502 })
   }
 
@@ -314,6 +337,7 @@ export async function POST(request: NextRequest) {
   //    Best-effort — η πληρωμή έχει ήδη σημειωθεί και δεν ξεγράφεται
   //    επειδή έπεσε ο πάροχος email.
   let emailSent = false
+  let dueEmailDone = false
   try {
     const financer = await getSeatHolder('financer')
     // Το τηλέφωνο μπαίνει μόνο αν υπάρχει στο μητρώο — δεν εφευρίσκουμε
@@ -324,6 +348,32 @@ export async function POST(request: NextRequest) {
     }
     const iban = String(claim.Iban || '')
     const eur = (n: number) => `${n.toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+    /**
+     * ΟΦΕΙΛΗ: άλλο γράμμα, όχι παραλλαγή του «η πληρωμή σου στάλθηκε».
+     * Εκεί το μέλος περιμένει χρήματα· εδώ καλείται να τα στείλει. Ο
+     * σύνδεσμος είναι υπογεγραμμένος και φέρνει ΜΟΝΟ αυτό το εξοδολόγιο.
+     */
+    if (isDue) {
+      const due = expenseClaimDueEmailHtml({
+        firstName: String(claim.MemberName || '').trim().split(/\s+/)[0] || 'μέλος',
+        claimNumber: claim.ClaimNumber,
+        due: eur(dueFromMember),
+        claimed: eur(payable),
+        reason: note as string,   // υποχρεωτικό παραπάνω όταν paidAmount === 0
+        iban: CFORC_IBAN,
+        link: expenseClaimDueUrl(generateExpenseClaimDueToken(String(claim.documentId || id))),
+        financerName: financer?.name || 'την Ομάδα Οικονομικών',
+        financerPhone,
+      })
+      emailSent = await sendOcEmail(String(claim.MemberEmail || '').trim(), due.subject, due.html, {
+        from: FINANCE_FROM,
+        replyTo: FINANCE_EMAIL,
+        cc: [FINANCE_EMAIL, ADMIN_EMAIL],
+      })
+      if (!emailSent) console.error('oc/expense-claims: due email not sent', claim.ClaimNumber)
+      dueEmailDone = true
+    } else {
+
     const tpl = expenseClaimPaidEmailHtml({
       firstName: String(claim.MemberName || '').trim().split(/\s+/)[0] || 'μέλος',
       claimNumber: claim.ClaimNumber,
@@ -346,12 +396,23 @@ export async function POST(request: NextRequest) {
       cc: [FINANCE_EMAIL, ADMIN_EMAIL],
     })
     if (!emailSent) console.error('oc/expense-claims: paid email not sent', claim.ClaimNumber)
+    }
   } catch (e) {
-    console.error('oc/expense-claims: paid email failed', e)
+    console.error('oc/expense-claims: member email failed', e)
+  }
+
+  // Η οφειλή ΔΕΝ αναφέρεται ως μερική πληρωμή: το μέλος δεν πήρε 0 από 40,
+  // χρωστά. Αν το γράμμα έσκασε, το λέμε — είναι ο μόνος τρόπος να μάθει.
+  if (isDue) {
+    return NextResponse.json({
+      ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount: 0,
+      partial: false, over: false, due: dueFromMember,
+      dueEmailDone, renamedTo, renameWarning,
+    })
   }
 
   return NextResponse.json({
     ok: true, claimNumber: claim.ClaimNumber, emailSent, paidAmount,
-    partial: isPartial, over: isOver, renamedTo, renameWarning,
+    partial: isPartial, over: isOver, due: null, renamedTo, renameWarning,
   })
 }
