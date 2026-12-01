@@ -31,10 +31,12 @@ jest.mock('@/lib/ocRoles', () => ({
 const sendOcEmail = jest.fn()
 const expenseClaimPaidEmailHtml = jest.fn()
 const expenseClaimDueEmailHtml = jest.fn()
+const expenseClaimDueCorrectedEmailHtml = jest.fn()
 jest.mock('@/lib/ocEmails', () => ({
   get sendOcEmail() { return sendOcEmail },
   get expenseClaimPaidEmailHtml() { return expenseClaimPaidEmailHtml },
   get expenseClaimDueEmailHtml() { return expenseClaimDueEmailHtml },
+  get expenseClaimDueCorrectedEmailHtml() { return expenseClaimDueCorrectedEmailHtml },
   expenseClaimDueUrl: (t: string) => `https://cultureforchange.net/claim-due/${t}`,
   CFORC_IBAN: 'GR71 0140 1420 1420 0232 0005 140',
   FINANCE_FROM: 'finance@cultureforchange.net',
@@ -92,6 +94,7 @@ beforeEach(() => {
   sendOcEmail.mockResolvedValue(true)
   expenseClaimPaidEmailHtml.mockReturnValue({ subject: 'θέμα', html: '<p>σώμα</p>' })
   expenseClaimDueEmailHtml.mockReturnValue({ subject: 'οφειλή', html: '<p>σώμα</p>' })
+  expenseClaimDueCorrectedEmailHtml.mockReturnValue({ subject: 'διόρθωση', html: '<p>σώμα</p>' })
 })
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks() })
 
@@ -286,6 +289,82 @@ describe('αντίστροφη εκκαθάριση — οφειλή μέλου�
   it('το αρνητικό δεν ξεφεύγει ως υπερπληρωμή με allowOver', async () => {
     const puts = strapiWith()
     expect((await pay({ amount: -30, allowOver: true, note: 'x' })).status).toBe(400)
+    expect(puts).toHaveLength(0)
+  })
+})
+
+/**
+ * ΔΙΟΡΘΩΣΗ ΟΦΕΙΛΗΣ. Η εκκαθάριση ήταν μονόδρομη: `paid` σήμαινε «μην
+ * ξαναγγίξεις». Ένα λάθος ποσό απαιτούσε επέμβαση στη βάση με script.
+ */
+describe('διόρθωση οφειλής', () => {
+  const fix = async (body: any) => {
+    const res = await POST(buildRequest('/api/oc/expense-claims', {
+      method: 'POST', body: { id: 'c1', action: 'correct-due', ...body },
+    }))
+    return { status: res.status, json: await res.json() }
+  }
+
+  it('αλλάζει το ποσό και αντικαθιστά την αιτιολόγηση', async () => {
+    const puts = strapiWith({ State: 'paid', DueFromMember: 35, PaymentNote: 'παλιό σκεπτικό' })
+    const r = await fix({ amount: 10, note: 'Λάθος υπολογισμός διαμονής.' })
+    expect(r.status).toBe(200)
+    expect(r.json.previousDue).toBe(35)
+    expect(r.json.due).toBe(10)
+    expect(puts[0].DueFromMember).toBe(10)
+    // Η παλιά αιτιολόγηση εξηγούσε ΛΑΘΟΣ ποσό — δεν επιβιώνει
+    expect(puts[0].PaymentNote).toBe('Λάθος υπολογισμός διαμονής.')
+  })
+
+  it('ποσό 0 σβήνει την οφειλή', async () => {
+    const puts = strapiWith({ State: 'paid', DueFromMember: 35 })
+    const r = await fix({ amount: 0, note: 'Τελικά δεν οφείλει.' })
+    expect(r.status).toBe(200)
+    expect(puts[0].DueFromMember).toBeNull()
+  })
+
+  it('ΔΕΝ στέλνει email χωρίς ρητό notify', async () => {
+    strapiWith({ State: 'paid', DueFromMember: 35 })
+    const r = await fix({ amount: 10, note: 'x' })
+    expect(r.json.emailSent).toBeNull()
+    expect(sendOcEmail).not.toHaveBeenCalled()
+  })
+
+  it('με notify στέλνει το ΔΙΟΡΘΩΤΙΚΟ γράμμα, με το παλιό ποσό μέσα', async () => {
+    strapiWith({ State: 'paid', DueFromMember: 35 })
+    await fix({ amount: 10, note: 'Λάθος διαμονής.', notify: true })
+    expect(expenseClaimDueCorrectedEmailHtml).toHaveBeenCalled()
+    const o = expenseClaimDueCorrectedEmailHtml.mock.calls[0][0]
+    expect(o.previousDue).toContain('35,00')
+    expect(o.due).toContain('10,00')
+    expect(o.reason).toBe('Λάθος διαμονής.')
+  })
+
+  it('αιτιολόγηση υποχρεωτική, ίδιο ποσό απορρίπτεται, αρνητικό απορρίπτεται', async () => {
+    const puts = strapiWith({ State: 'paid', DueFromMember: 35 })
+    expect((await fix({ amount: 10 })).status).toBe(400)
+    expect((await fix({ amount: 35, note: 'x' })).status).toBe(400)
+    expect((await fix({ amount: -5, note: 'x' })).status).toBe(400)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('ΔΕΝ διορθώνεται αφού το μέλος δήλωσε κατάθεση', async () => {
+    const puts = strapiWith({ State: 'paid', DueFromMember: 35, DueClaimedAt: '2026-12-01T10:00:00Z' })
+    const r = await fix({ amount: 10, note: 'x' })
+    expect(r.status).toBe(409)
+    expect(r.json.error).toMatch(/μίλα μαζί του/)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('ΔΕΝ διορθώνεται αφού εισπράχθηκε', async () => {
+    const puts = strapiWith({ State: 'paid', DueFromMember: 35, DueSettledAt: '2026-12-01T10:00:00Z' })
+    expect((await fix({ amount: 10, note: 'x' })).status).toBe(409)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('εξοδολόγιο χωρίς οφειλή δεν «διορθώνεται»', async () => {
+    const puts = strapiWith({ State: 'paid' })
+    expect((await fix({ amount: 10, note: 'x' })).status).toBe(409)
     expect(puts).toHaveLength(0)
   })
 })

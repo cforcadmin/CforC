@@ -3111,6 +3111,121 @@ export function expenseClaimDueEmailHtml(opts: {
   return { subject: `Εκκρεμεί ${opts.due} από το εξοδολόγιο ${opts.claimNumber}`, html }
 }
 
+/**
+ * ΔΙΟΡΘΩΣΗ ΤΟΥ ΠΟΣΟΥ ΠΟΥ ΕΚΚΡΕΜΕΙ.
+ *
+ * Το μέλος έχει ήδη ένα γράμμα με λάθος νούμερο. Το δεύτερο γράμμα πρέπει
+ * να το ΑΚΥΡΩΣΕΙ ρητά — όχι να σταλεί σαν νέα απαίτηση, γιατί τότε ο
+ * παραλήπτης δεν ξέρει ποιο από τα δύο ισχύει και πόσα να καταθέσει.
+ * Γι' αυτό λέει ΚΑΙ τα δύο ποσά, με το παλιό διαγραμμένο.
+ *
+ * `due: null` σημαίνει ότι η οφειλή ΧΑΘΗΚΕ εντελώς — εκεί το γράμμα δεν
+ * ζητά τίποτα και δεν δείχνει IBAN ούτε σύνδεσμο: θα ήταν πρόσκληση να
+ * πληρώσει κάποιος που δεν χρωστά.
+ */
+export function expenseClaimDueCorrectedEmailHtml(opts: {
+  firstName: string
+  claimNumber: string
+  /** Το ΛΑΘΟΣ ποσό που είχε σταλεί */
+  previousDue: string
+  /** Το σωστό ποσό — null όταν δεν οφείλεται πλέον τίποτα */
+  due: string | null
+  reason: string
+  iban: string
+  link: string
+  financerName: string
+}): { subject: string; html: string } {
+  const cleared = !opts.due
+  const html = `<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Διόρθωση — εξοδολόγιο ${escapeHtml(opts.claimNumber)}</title>
+<style>
+  :root{color-scheme:light only;supported-color-schemes:light only;}
+  @media only screen and (max-width:620px){ .px{padding-left:24px !important;padding-right:24px !important;} }
+  @media (prefers-color-scheme: dark){
+    .paper{background-color:#FFFFFF !important;}
+    .ground{background-color:#F5F0EB !important;}
+    .ink, .ink *{color:#2D2D2D !important;}
+    .panel{background-color:#F5F0EB !important;}
+  }
+</style>
+</head>
+<body class="ground" style="margin:0;padding:0;background-color:#F5F0EB;">
+<span style="display:none;font-size:1px;color:#F5F0EB;max-height:0;overflow:hidden;">${cleared ? 'Δεν εκκρεμεί πλέον ποσό — αγνόησε το προηγούμενο.' : `Το σωστό ποσό είναι ${escapeHtml(opts.due as string)}.`}</span>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="ground" style="background-color:#F5F0EB;">
+<tr><td align="center" style="padding:32px 12px 48px 12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="paper" style="width:600px;max-width:600px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #E5E7EB;">
+  <tr>
+    <td class="px" style="background-color:#FF8B6A;padding:36px 48px 32px 48px;">
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:1.6px;color:#FFFFFF;font-weight:bold;">CULTURE FOR CHANGE</div>
+      <div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:34px;color:#2D2D2D;font-weight:bold;">${cleared ? 'ΔΕΝ ΕΚΚΡΕΜΕΙ ΠΛΕΟΝ ΤΙΠΟΤΑ' : 'ΔΙΟΡΘΩΣΗ ΤΟΥ ΠΟΣΟΥ'}</div>
+    </td>
+  </tr>
+  <tr>
+    <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Σου στείλαμε νωρίτερα γράμμα για το εξοδολόγιο
+      <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> με ποσό
+      <span style="text-decoration:line-through;">${escapeHtml(opts.previousDue)}</span>.
+      <strong>Το ποσό εκείνο ήταν λάθος — αγνόησέ το.</strong></p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:8px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="panel" style="background-color:#F5F0EB;border-radius:16px;">
+        <tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;">
+          <div style="font-size:12px;letter-spacing:1.2px;color:#FF8B6A;font-weight:bold;">${cleared ? 'ΤΟ ΣΩΣΤΟ' : 'ΤΟ ΣΩΣΤΟ ΠΟΣΟ'}</div>
+          <div style="font-size:26px;line-height:34px;color:#2D2D2D;font-weight:bold;">${cleared ? 'Δεν οφείλεις τίποτα' : escapeHtml(opts.due as string)}</div>
+        </td></tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td class="px ink" style="padding:24px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 6px 0;font-weight:bold;">Γιατί</p>
+      <p style="margin:0 0 20px 0;">${escapeHtml(opts.reason)}</p>
+      ${cleared ? `<p style="margin:0 0 20px 0;">Δεν χρειάζεται να κάνεις τίποτα. Αν είχες ήδη καταθέσει κάτι, γράψε μας και θα το τακτοποιήσουμε.</p>` : `<p style="margin:0 0 6px 0;font-weight:bold;">Πώς κλείνει</p>
+      <p style="margin:0 0 14px 0;">Κατάθεσε το σωστό ποσό στον λογαριασμό του σωματείου και ανέβασε το αποδεικτικό.</p>
+      <p style="margin:0 0 20px 0;font-family:'Courier New',Courier,monospace;font-size:15px;">${escapeHtml(opts.iban)}</p>`}
+    </td>
+  </tr>
+  ${cleared ? '' : `<tr>
+    <td class="px" style="padding:8px 48px 24px 48px;" align="center">
+      <a href="${escapeHtml(opts.link)}" style="display:inline-block;background-color:#FF8B6A;color:#2D2D2D;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;text-decoration:none;padding:16px 32px;border-radius:999px;">Ανέβασε το αποδεικτικό</a>
+    </td>
+  </tr>`}
+  <tr>
+    <td class="px ink" style="padding:0 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
+      <p style="margin:0 0 20px 0;">Συγγνώμη για τη σύγχυση. Αν κάτι δεν βγάζει νόημα, γράψε στο <a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a>.</p>
+      <p style="margin:0;">Φιλικά,</p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:16px 48px 36px 48px;font-family:Arial,Helvetica,sans-serif;">
+      <div style="height:1px;background-color:#E5E7EB;">&nbsp;</div>
+      <div style="height:18px;font-size:0;">&nbsp;</div>
+      <div style="font-size:17px;line-height:24px;color:#2D2D2D;font-weight:bold;">${escapeHtml(opts.financerName)}</div>
+      <div style="font-size:15px;line-height:22px;color:#5A5A5A;">Οικονομικά — Culture for Change</div>
+    </td>
+  </tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`
+  return {
+    subject: cleared
+      ? `Διόρθωση: δεν εκκρεμεί ποσό για το εξοδολόγιο ${opts.claimNumber}`
+      : `Διόρθωση: το σωστό ποσό είναι ${opts.due} — εξοδολόγιο ${opts.claimNumber}`,
+    html,
+  }
+}
+
 /** Ο σύνδεσμος «πλήρωσα ό,τι οφείλω από το εξοδολόγιο» */
 export function expenseClaimDueUrl(token: string): string {
   return `${SITE_URL}/claim-due/${encodeURIComponent(token)}`

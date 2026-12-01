@@ -24,6 +24,10 @@ interface PaidClaim {
   paymentNote: string | null
   paidAt: string
   paidBy: string | null
+  /** Οφειλή του μέλους προς το σωματείο, όταν η εκκαθάριση γύρισε ανάποδα */
+  due?: number | null
+  dueClaimedAt?: string | null
+  dueSettledAt?: string | null
   pdfUrl: string | null
   folderUrl: string | null
 }
@@ -121,6 +125,9 @@ export default function OcExpenseClaims() {
   // κλικ. Κρατάμε ΟΛΟΚΛΗΡΟ το εξοδολόγιο, όχι το id: το παράθυρο δείχνει και
   // τα δύο ποσά, και η πληρωμή φεύγει από εδώ χωρίς δεύτερη αναζήτηση.
   const [confirmOver, setConfirmOver] = useState<{ claim: PendingClaim; amount: number; note: string } | null>(null)
+  // Διόρθωση οφειλής: η εκκαθάριση ήταν μονόδρομη και ένα λάθος ποσό
+  // απαιτούσε επέμβαση στη βάση. Ανοίγει ΜΟΝΟ όσο το μέλος δεν έχει πληρώσει.
+  const [fixDue, setFixDue] = useState<{ id: string; amount: string; note: string; notify: boolean } | null>(null)
 
   const load = useCallback(() => {
     fetch(`/api/oc/expense-claims?month=${encodeURIComponent(month)}`)
@@ -151,6 +158,29 @@ export default function OcExpenseClaims() {
     const body = t.replace(/^-\s*/, '')
     const v = /,/.test(body) ? parseAmount(body) : Number(body.replace(/[^\d.]/g, '') || 'x')
     return Number.isFinite(v) ? (neg ? -v : v) : v
+  }
+
+  async function correctDue(c: PaidClaim, amount: number, note: string, notify: boolean) {
+    setBusy(c.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/oc/expense-claims', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: c.id, action: 'correct-due', amount, note, notify }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || 'Αποτυχία')
+      setFixDue(null)
+      // Η σιωπή δεν είναι επιβεβαίωση: λέμε ΑΝ έφυγε γράμμα και αν απέτυχε
+      if (notify && json?.emailSent === false) {
+        setError(`Το ποσό διορθώθηκε σε ${money(json.due)} €, αλλά το email ΔΕΝ στάλθηκε — το μέλος βλέπει ακόμη το παλιό.`)
+      }
+      load()
+    } catch (err: any) {
+      setError(err?.message || 'Κάτι πήγε στραβά')
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function markPaid(claim: PendingClaim, amount: number, note: string, gate: { allowOver?: boolean; allowDue?: boolean } = {}) {
@@ -574,6 +604,79 @@ export default function OcExpenseClaims() {
                           ελέγχεται ο μήνας. Το PDF στο Drive γράφει για πάντα το
                           ΖΗΤΟΥΜΕΝΟ ποσό, οπότε αυτή η γραμμή είναι η μόνη
                           καταγραφή του γιατί μπήκε άλλο. */}
+                      {/* ΟΦΕΙΛΗ: ξεχωριστή γραμμή με δική της πορεία. Το «πληρώθηκε
+                          0,00 €» από πάνω είναι αλήθεια αλλά όχι ΟΛΗ η αλήθεια —
+                          χωρίς αυτό, η οφειλή δεν φαίνεται πουθενά στην οθόνη. */}
+                      {!!c.due && c.due > 0 && (
+                        <div className="mt-1.5 pl-1 border-l-2 border-red-400">
+                          <p className="text-xs text-gray-600 dark:text-gray-300">
+                            <span className="font-bold text-red-700 dark:text-red-300 notranslate">
+                              Οφείλει {money(c.due)} €
+                            </span>{' '}
+                            {c.dueSettledAt ? '· εισπράχθηκε'
+                              : c.dueClaimedAt ? '· δήλωσε κατάθεση, εκκρεμεί επιβεβαίωση'
+                                : '· δεν έχει πληρώσει ακόμη'}
+                            {data.canPay && !c.dueSettledAt && !c.dueClaimedAt && fixDue?.id !== c.id && (
+                              <button type="button"
+                                onClick={() => setFixDue({ id: c.id, amount: String(c.due).replace('.', ','), note: '', notify: true })}
+                                className="ml-2 font-bold text-coral dark:text-coral-light hover:underline">
+                                Διόρθωση
+                              </button>
+                            )}
+                          </p>
+                          {fixDue?.id === c.id && (() => {
+                            const v = parseAmountLoose(fixDue.amount)
+                            const ok = Number.isFinite(v) && v >= 0
+                            const same = ok && Math.abs(v - (c.due || 0)) < 0.005
+                            const canSave = ok && !same && !!fixDue.note.trim()
+                            return (
+                              <div className="mt-2 rounded-lg border border-red-400/50 bg-red-500/5 p-3">
+                                <p className="text-xs font-bold text-charcoal dark:text-gray-100">
+                                  Διόρθωση οφειλής — το μέλος έχει ήδη λάβει γράμμα για {money(c.due || 0)} €
+                                </p>
+                                <div className="mt-2 flex flex-wrap items-end gap-2">
+                                  <label className="text-xs text-gray-600 dark:text-gray-300">
+                                    Σωστό ποσό (€)
+                                    <input type="text" inputMode="decimal" value={fixDue.amount}
+                                      onChange={e => setFixDue(p => p && ({ ...p, amount: e.target.value }))}
+                                      className={`mt-1 block w-28 rounded-lg border px-2 py-1.5 text-sm font-bold text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800 notranslate ${
+                                        ok ? 'border-gray-300 dark:border-gray-600' : 'border-red-500'}`} />
+                                  </label>
+                                  <span className="text-xs text-gray-500 dark:text-gray-400 pb-2">
+                                    0 = δεν οφείλει τίποτα
+                                  </span>
+                                </div>
+                                <label className="block mt-2 text-xs text-gray-600 dark:text-gray-300">
+                                  Νέα αιτιολόγηση (υποχρεωτική — αντικαθιστά την προηγούμενη)
+                                  <textarea rows={2} value={fixDue.note}
+                                    onChange={e => setFixDue(p => p && ({ ...p, note: e.target.value }))}
+                                    placeholder="π.χ. Λάθος υπολογισμός διαμονής· το σωστό υπόλοιπο είναι 10 €."
+                                    className={`mt-1 block w-full rounded-lg border px-2 py-1.5 text-sm text-charcoal dark:text-gray-100 bg-white dark:bg-gray-800 ${
+                                      fixDue.note.trim() ? 'border-gray-300 dark:border-gray-600' : 'border-red-500'}`} />
+                                </label>
+                                <label className="flex items-center gap-2 mt-2 text-xs text-gray-600 dark:text-gray-300">
+                                  <input type="checkbox" checked={fixDue.notify}
+                                    onChange={e => setFixDue(p => p && ({ ...p, notify: e.target.checked }))} />
+                                  Στείλε διορθωτικό email {fixDue.notify
+                                    ? '(ακυρώνει ρητά το προηγούμενο ποσό)'
+                                    : <strong>— ΧΩΡΙΣ email· το μέλος θα βλέπει ακόμη το παλιό ποσό μέχρι να του μιλήσεις</strong>}
+                                </label>
+                                <div className="mt-2 flex items-center gap-2">
+                                  <button type="button" disabled={!canSave || busy === c.id}
+                                    onClick={() => correctDue(c, Math.round(v * 100) / 100, fixDue.note, fixDue.notify)}
+                                    className="rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-1.5 disabled:opacity-50">
+                                    {busy === c.id ? 'Αποθήκευση…' : same ? 'Ίδιο ποσό' : `Διόρθωση σε ${ok ? money(v) : '—'} €`}
+                                  </button>
+                                  <button type="button" onClick={() => setFixDue(null)} disabled={busy === c.id}
+                                    className="rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs text-charcoal dark:text-gray-200">
+                                    Άκυρο
+                                  </button>
+                                </div>
+                              </div>
+                            )
+                          })()}
+                        </div>
+                      )}
                       {c.paidAmount !== c.payable && (
                         <p className="mt-1.5 pl-1 border-l-2 border-amber-400 text-xs text-gray-600 dark:text-gray-300">
                           <span className="font-bold text-amber-800 dark:text-amber-200 notranslate">

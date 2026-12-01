@@ -8,7 +8,7 @@ import { paidAmountOf, buildClaimPdfName } from '@/lib/expenseClaims'
 import { financeWebApp } from '@/lib/financeWebApp'
 import { currentMonthAthens } from '@/lib/ocMonths'
 import { getSeatHolder } from '@/lib/ocRoles'
-import { sendOcEmail, expenseClaimPaidEmailHtml, expenseClaimDueEmailHtml, expenseClaimDueUrl, CFORC_IBAN, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
+import { sendOcEmail, expenseClaimPaidEmailHtml, expenseClaimDueEmailHtml, expenseClaimDueCorrectedEmailHtml, expenseClaimDueUrl, CFORC_IBAN, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { generateExpenseClaimDueToken } from '@/lib/auth'
 import { reArchiveExpenseClaim } from '@/lib/expenseClaimReArchive'
 import { strapiFetch } from '@/lib/strapiFetch'
@@ -33,6 +33,9 @@ export const maxDuration = 60
 const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
 const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN
 const VIEW_SEATS: OcSeat[] = ['financer', 'admin', 'it']
+
+/** Ποσό σε ευρώ, ελληνική μορφή — μία φορά, όχι μία ανά διαδρομή */
+const eurFmt = (n: number) => `${n.toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 
 async function strapi(path: string, method: string = 'GET', data?: any) {
   const res = await strapiFetch(`${STRAPI_URL}/api${path}`, {
@@ -135,6 +138,11 @@ export async function GET(req: NextRequest) {
       id: c.documentId, claimNumber: c.ClaimNumber, memberName: c.MemberName,
       payable: c.Payable, paidAmount: paidOf(c), paymentNote: c.PaymentNote || null,
       paidAt: c.PaidAt, paidBy: c.PaidBy,
+      // Η οφειλή και η πορεία της: χωρίς αυτά η οθόνη δεν ξέρει ΑΝ μπορεί
+      // να διορθώσει — μόλις το μέλος καταθέσει, η διόρθωση θέλει άνθρωπο.
+      due: c.DueFromMember != null ? Number(c.DueFromMember) : null,
+      dueClaimedAt: c.DueClaimedAt || null,
+      dueSettledAt: c.DueSettledAt || null,
       pdfUrl: c.PdfUrl, folderUrl: c.FolderUrl,
     }))
 
@@ -162,7 +170,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
   const id = String(body?.id || '').replace(/[^a-z0-9]/gi, '')
   const action = String(body?.action || '')
-  if (!id || (action !== 'paid' && action !== 'archive')) {
+  if (!id || (action !== 'paid' && action !== 'archive' && action !== 'correct-due')) {
     return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
   }
 
@@ -173,6 +181,93 @@ export async function POST(request: NextRequest) {
    * ξαναχτίζεται το PDF και ξανακατεβαίνουν τα συνημμένα από τη Βιβλιοθήκη —
    * τίποτα δεν ζητείται ξανά από το μέλος.
    */
+  /**
+   * ΔΙΟΡΘΩΣΗ ΕΚΚΑΘΑΡΙΣΗΣ — το ποσό που οφείλει το μέλος ήταν λάθος.
+   *
+   * Η εκκαθάριση ήταν ΜΟΝΟΔΡΟΜΗ: μόλις το εξοδολόγιο γινόταν `paid`, η
+   * διαδρομή απαντούσε «alreadyPaid» και δεν άγγιζε τίποτα. Ένα λάθος ποσό
+   * σήμαινε χειροκίνητη επέμβαση στη βάση — δηλαδή εμένα, με script.
+   *
+   * ΜΟΝΟ πριν πληρώσει το μέλος. Από τη στιγμή που έχει καταθέσει και
+   * ανεβάσει αποδεικτικό, η αλλαγή του ποσού αφορά χρήματα που ήδη
+   * κινήθηκαν — δεν είναι διόρθωση πληκτρολόγησης, θέλει συνεννόηση.
+   */
+  if (action === 'correct-due') {
+    const cur = await strapi(`/expense-claims/${id}`)
+    const c = cur.json?.data
+    if (!c) return NextResponse.json({ error: 'Το εξοδολόγιο δεν βρέθηκε' }, { status: 404 })
+
+    const existing = Number(c.DueFromMember) || 0
+    if (existing <= 0) {
+      return NextResponse.json({ error: 'Αυτό το εξοδολόγιο δεν έχει οφειλή προς διόρθωση' }, { status: 409 })
+    }
+    if (c.DueSettledAt) {
+      return NextResponse.json({ error: 'Η οφειλή έχει ήδη εισπραχθεί — η διόρθωση θέλει συνεννόηση, όχι κουμπί' }, { status: 409 })
+    }
+    if (c.DueClaimedAt) {
+      return NextResponse.json({
+        error: 'Το μέλος έχει ήδη δηλώσει ότι κατέθεσε — μίλα μαζί του πριν αλλάξει το ποσό',
+      }, { status: 409 })
+    }
+
+    const n = Number(String(body?.amount ?? '').replace(',', '.'))
+    if (!Number.isFinite(n) || n < 0) {
+      return NextResponse.json({ error: 'Μη έγκυρο ποσό' }, { status: 400 })
+    }
+    const corrected = Math.round(n * 100) / 100
+    // Η αιτιολόγηση ΑΝΤΙΚΑΘΙΣΤΑ την παλιά: εκείνη εξηγούσε λάθος ποσό και,
+    // αν έμενε, το γράμμα θα έλεγε νέο νούμερο με παλιό σκεπτικό.
+    const reason = String(body?.note || '').trim().slice(0, 1000)
+    if (!reason) {
+      return NextResponse.json({
+        error: 'Η αιτιολόγηση είναι υποχρεωτική — αντικαθιστά την προηγούμενη, που εξηγούσε λάθος ποσό',
+      }, { status: 400 })
+    }
+    if (Math.abs(corrected - existing) < 0.005) {
+      return NextResponse.json({ error: 'Το ποσό είναι ίδιο με το προηγούμενο' }, { status: 400 })
+    }
+
+    const upd = await strapi(`/expense-claims/${id}`, 'PUT', {
+      DueFromMember: corrected > 0 ? corrected : null,
+      PaymentNote: reason,
+    })
+    if (!upd.ok) {
+      console.error('oc/expense-claims: correct-due failed', upd.status)
+      return NextResponse.json({ error: 'Αποτυχία ενημέρωσης' }, { status: 502 })
+    }
+
+    // Το email είναι ΕΠΙΛΟΓΗ, όχι αυτοματισμός: υπάρχουν περιπτώσεις που ο/η
+    // Financer έχει ήδη μιλήσει με το μέλος και ένα δεύτερο γράμμα μπερδεύει.
+    // Η οθόνη λέει ρητά ποια από τις δύο διαδρομές επιλέχθηκε.
+    let emailSent: boolean | null = null
+    if (body?.notify === true) {
+      try {
+        const financer = await getSeatHolder('financer')
+        const tpl = expenseClaimDueCorrectedEmailHtml({
+          firstName: String(c.MemberName || '').trim().split(/\s+/)[0] || 'μέλος',
+          claimNumber: String(c.ClaimNumber || ''),
+          previousDue: eurFmt(existing),
+          due: corrected > 0 ? eurFmt(corrected) : null,
+          reason,
+          iban: CFORC_IBAN,
+          link: expenseClaimDueUrl(generateExpenseClaimDueToken(String(c.documentId || id))),
+          financerName: financer?.name || 'την Ομάδα Οικονομικών',
+        })
+        emailSent = await sendOcEmail(String(c.MemberEmail || '').trim(), tpl.subject, tpl.html, {
+          from: FINANCE_FROM, replyTo: FINANCE_EMAIL, cc: [FINANCE_EMAIL],
+        })
+        if (!emailSent) console.error('oc/expense-claims: correction email not sent', c.ClaimNumber)
+      } catch (e) {
+        console.error('oc/expense-claims: correction email failed', e)
+        emailSent = false
+      }
+    }
+
+    return NextResponse.json({
+      ok: true, claimNumber: c.ClaimNumber, previousDue: existing, due: corrected, emailSent,
+    })
+  }
+
   if (action === 'archive') {
     const cur = await strapi(`/expense-claims/${id}?populate=Attachments`)
     const c = cur.json?.data
