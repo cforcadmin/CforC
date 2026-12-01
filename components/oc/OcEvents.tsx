@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { OC_EVENT_COLUMNS, OC_EVENT_DEFAULT_COLS } from '@/components/oc/ocPrefs'
-import { eventPhase, dateRangeLabel, athensToday, grDate } from '@/lib/events'
+import { eventPhase, registrationClosed, dateRangeLabel, athensToday, grDate } from '@/lib/events'
 import { CAPACITY_LABELS } from '@/lib/eventForm'
 import { buildCsv, downloadCsv, datedFilename } from '@/lib/csv'
 import { useColumnWidths } from '@/components/oc/useColumnWidths'
@@ -24,7 +24,7 @@ import OcEventEditor from '@/components/oc/OcEventEditor'
 type Ev = {
   documentId: string; Title: string; Slug: string; Subtitle?: string
   StartDate: string; EndDate: string; RegistrationDeadline?: string
-  City?: string; Venue?: string; Audience?: string
+  City?: string; Venue?: string; Audience?: string; RegistrationOpen?: boolean
   Sessions: Array<{ id: number; Title: string }>
   counts: { confirmed: number; pending: number; proposals: number }
 }
@@ -202,8 +202,18 @@ export default function OcEvents({ canEdit = false }: { canEdit?: boolean }) {
                     <span className="text-xs text-gray-500 dark:text-gray-400">
                       {dateRangeLabel(e.StartDate, e.EndDate)}{e.City ? ` · ${e.City}` : ''}
                     </span>
+                    {/* ΦΑΣΗ, ΔΗΛΩΣΕΙΣ, ΚΟΙΝΟ — τρία διαφορετικά πράγματα.
+                        Το παλιό «ΑΝΟΙΧΤΗ» έλεγε ΚΟΙΝΟ και διαβαζόταν ως
+                        κατάσταση: έμενε πάνω σε δράσεις που είχαν τελειώσει
+                        πριν βδομάδες (1/12/2026). Τώρα η φάση λέγεται ρητά,
+                        οι δηλώσεις κρίνονται από την ΙΔΙΑ συνάρτηση με την
+                        πύλη, και το κοινό ονομάζει τον εαυτό του. */}
                     {phase === 'running' && <Tag tone="coral">ΤΩΡΑ</Tag>}
-                    {e.Audience === 'non-member' && <Tag tone="grey">ΑΝΟΙΧΤΗ</Tag>}
+                    {phase === 'past' && <Tag tone="grey">ΟΛΟΚΛΗΡΩΘΗΚΕ</Tag>}
+                    {phase !== 'past' && (registrationClosed(e, today)
+                      ? <Tag tone="amber">ΔΗΛΩΣΕΙΣ ΚΛΕΙΣΤΕΣ</Tag>
+                      : <Tag tone="green">ΔΗΛΩΣΕΙΣ ΑΝΟΙΧΤΕΣ</Tag>)}
+                    {e.Audience === 'non-member' && <Tag tone="grey">ΑΝΟΙΧΤΗ ΣΕ ΜΗ ΜΕΛΗ</Tag>}
                     <span className="ml-auto flex items-center gap-2 text-xs tabular-nums">
                       <Tag tone="green">{e.counts.confirmed} δηλώσεις</Tag>
                       {e.counts.pending > 0 && <Tag tone="amber">{e.counts.pending} εκκρεμείς</Tag>}

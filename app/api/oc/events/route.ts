@@ -149,6 +149,9 @@ export async function GET(request: NextRequest) {
       documentId: e.documentId, Title: e.Title, Slug: e.Slug, Subtitle: e.Subtitle,
       StartDate: e.StartDate, EndDate: e.EndDate, RegistrationDeadline: e.RegistrationDeadline,
       City: e.City, Venue: e.Venue, Audience: e.Audience,
+      // Η λίστα δείχνει αν οι δηλώσεις είναι ανοιχτές — με την ΙΔΙΑ κρίση
+      // που κάνει και η πύλη (lib/events: registrationClosed), όχι με δική της.
+      RegistrationOpen: e.RegistrationOpen,
       Sessions: (e.Sessions || []).map((s: any) => ({ id: s.id, Title: s.Title })),
       counts: counts.get(e.Slug) || { confirmed: 0, pending: 0, proposals: 0 },
     }))
