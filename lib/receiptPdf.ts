@@ -37,6 +37,9 @@ const FAINT = rgb(0.62, 0.62, 0.62)             // υποσέλιδο
 const CREAM = rgb(0.955, 0.937, 0.914)
 const BORDER = rgb(0.886, 0.894, 0.906)
 
+/** «Είδος» για τις εισπράξεις έκτακτης συνδρομής (type: 'extraordinary') */
+export const EXTRAORDINARY_KIND_LABEL = 'Απόδειξη έκτακτης συνδρομής'
+
 export interface ReceiptData {
   name: string
   email: string
@@ -57,6 +60,11 @@ export interface ReceiptData {
   customItemLabel?: string | null
   /** Παράκαμψη του επεξηγηματικού κειμένου κάτω από το ολογράφως */
   description?: string | null
+  /** Παράκαμψη της τιμής «Είδος» (default: Απόδειξη είσπραξης).
+   *  Οι εισπράξεις έκτακτης συνδρομής — δηλαδή όσες προκύπτουν από
+   *  αντίστροφη εκκαθάριση εξοδολογίου, όπου το μέλος οφείλει στο Δίκτυο —
+   *  φέρουν EXTRAORDINARY_KIND_LABEL. */
+  kindLabel?: string | null
   /** Παράκαμψη της τιμής «Περίοδος» (default: Έτος {year}) */
   periodLabel?: string | null
   /** Απόδειξη σε εταιρεία (ReceiptType «Εταιρεία» στην αίτηση):
@@ -244,7 +252,7 @@ export async function generateReceiptPdf(data: ReceiptData): Promise<Uint8Array>
     if (data.city) { yl -= rowH(kv(colL, yl, 'Πόλη', String(data.city))) }
     yl -= rowH(kv(colL, yl, 'Email', data.email))
   }
-  yr -= rowH(kv(colR, yr, 'Είδος', 'Απόδειξη είσπραξης'))
+  yr -= rowH(kv(colR, yr, 'Είδος', data.kindLabel || 'Απόδειξη είσπραξης'))
   yr -= rowH(kv(colR, yr, 'Τρόπος πληρωμής', data.paymentMethod || 'Τραπεζική κατάθεση', true))
   yr -= rowH(kv(colR, yr, 'Περίοδος', data.periodLabel || `Έτος ${data.year}`))
   // «✓» δεν υπάρχει στη Liberation Sans — σχεδιάζεται ως διάνυσμα

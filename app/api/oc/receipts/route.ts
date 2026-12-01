@@ -16,7 +16,7 @@ import { nextReceiptNumber, createReceipt, markReceiptSent, syncReceiptToSheet, 
 import { recordSubscriptionYearInSheet, sheetsConfigured } from '@/lib/googleSheets'
 import { athensToday } from '@/lib/receipts'
 import { formatAmountForName } from '@/lib/invoiceFilename'
-import { generateReceiptPdf } from '@/lib/receiptPdf'
+import { generateReceiptPdf, EXTRAORDINARY_KIND_LABEL } from '@/lib/receiptPdf'
 import { sendOcEmail, manualReceiptEmailHtml, FINANCE_FROM, FINANCE_EMAIL, RECEIPT_CC } from '@/lib/ocEmails'
 import { upsertAlias } from '@/lib/payerAliases'
 import { strapiFetch } from '@/lib/strapiFetch'
@@ -372,6 +372,7 @@ export async function POST(request: NextRequest) {
         paymentMethod: paymentMethod === 'cash' ? 'Μετρητά' : 'Τραπεζική κατάθεση',
         financerName: finSigner?.name || null,
         customItemLabel: customLabel,
+        kindLabel: type === 'extraordinary' ? EXTRAORDINARY_KIND_LABEL : undefined,
         periodLabel: isSubscriptionLike ? undefined : '—',
         companyName: String(body?.companyName || '').trim() || null,
         companyAddress: String(body?.companyAddress || '').trim() || null,
