@@ -195,7 +195,7 @@ export async function sendOcEmail(
   return (await sendOcEmailResult(to, subject, html, opts)).ok
 }
 
-const wrap = (inner: string) => `
+export const wrap = (inner: string) => `
   <div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;color:#2D2D2D;line-height:1.6;">
     ${inner}
     <hr style="border:none;border-top:1px solid #eee;margin:28px 0 16px;">

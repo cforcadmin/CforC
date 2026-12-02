@@ -3,8 +3,69 @@ import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth'
 import { workingGroupJoinLimiter, getRateLimitErrorMessage } from '@/lib/rateLimiter'
 import { checkCsrf } from '@/lib/csrf'
+import { strapiFetch } from '@/lib/strapiFetch'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
+const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
+const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN
+
+async function strapi(path: string, method: string = 'GET', data?: any) {
+  const res = await strapiFetch(`${STRAPI_URL}/api${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${STRAPI_API_TOKEN}`,
+      ...(data !== undefined && { 'Content-Type': 'application/json' }),
+    },
+    ...(data !== undefined && { body: JSON.stringify({ data }) }),
+    cache: 'no-store',
+  })
+  let json: any = null
+  try { json = await res.json() } catch { /* 204 */ }
+  return { ok: res.ok, status: res.status, json }
+}
+
+/**
+ * ΤΟ ΑΙΤΗΜΑ ΓΙΝΕΤΑΙ ΕΓΓΡΑΦΗ, ΚΑΙ ΜΕΤΑ ΓΡΑΜΜΑ.
+ *
+ * Ως τις 2/12/2026 το «Αίτημα Συμμετοχής» έστελνε email στον συντονιστή και
+ * τελείωνε: το αίτημα ζούσε σε ΕΝΑ inbox, κανείς δεν έβλεπε τι εκκρεμεί και
+ * τίποτα δεν κατέγραφε ποιος αποφάσισε.
+ *
+ * Η ΣΕΙΡΑ: πρώτα η εγγραφή. Αν πέσει το γράμμα, το αίτημα φαίνεται στη
+ * σελίδα διαχείρισης της ομάδας· αν γινόταν το αντίστροφο, ένα γράμμα που
+ * έφυγε χωρίς εγγραφή θα ήταν αίτημα που δεν υπάρχει πουθενά.
+ *
+ * ΕΝΑ ΕΚΚΡΕΜΕΣ ΑΝΑ ΜΕΛΟΣ ΑΝΑ ΟΜΑΔΑ: σύνθετος μοναδικός περιορισμός δεν
+ * εκφράζεται σε schema.json του Strapi, άρα ο έλεγχος ζει εδώ.
+ */
+async function recordRequest(groupSlug: string, memberDocId: string, message: string) {
+  if (!STRAPI_URL || !STRAPI_API_TOKEN || !groupSlug) {
+    return { recorded: false as const, reason: 'χωρίς ομάδα' }
+  }
+  const g = await strapi(
+    `/working-groups?filters[Slug][$eq]=${encodeURIComponent(groupSlug)}&pagination[limit]=1&fields[0]=Slug`)
+  const groupDocId = g.json?.data?.[0]?.documentId
+  if (!groupDocId) return { recorded: false as const, reason: 'η ομάδα δεν βρέθηκε' }
+
+  const dup = await strapi(
+    `/working-group-join-requests?filters[Group][documentId][$eq]=${encodeURIComponent(groupDocId)}`
+    + `&filters[Member][documentId][$eq]=${encodeURIComponent(memberDocId)}`
+    + '&filters[Status][$eq]=pending&pagination[limit]=1&fields[0]=Status')
+  if (dup.ok && (dup.json?.data || []).length > 0) {
+    return { recorded: false as const, duplicate: true as const, reason: 'υπάρχει ήδη εκκρεμές αίτημα' }
+  }
+
+  const created = await strapi('/working-group-join-requests', 'POST', {
+    Group: { connect: [groupDocId] },
+    Member: { connect: [memberDocId] },
+    Status: 'pending',
+    Message: message.slice(0, 4000),
+    RequestedAt: new Date().toISOString(),
+  })
+  return created.ok
+    ? { recorded: true as const }
+    : { recorded: false as const, reason: `HTTP ${created.status}` }
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -57,13 +118,23 @@ export async function POST(request: Request) {
       )
     }
 
-    const { coordinatorEmail, groupName, messageBody, userName, userEmail, userProfileUrl } = await request.json()
+    const { coordinatorEmail, groupName, messageBody, userName, userEmail, userProfileUrl, groupSlug } = await request.json()
 
     // Validate required fields
     if (!coordinatorEmail || !groupName || !messageBody || !userName || !userEmail) {
       return NextResponse.json(
         { error: 'Λείπουν απαραίτητα πεδία' },
         { status: 400 }
+      )
+    }
+
+    /* Η εγγραφή ΠΡΙΝ το γράμμα — και η αποτυχία της δεν ακυρώνει το γράμμα:
+       ο συντονιστής ειδοποιείται έτσι κι αλλιώς, όπως πριν. */
+    const record = await recordRequest(String(groupSlug || ''), decoded.memberId, String(messageBody || ''))
+    if ('duplicate' in record && record.duplicate) {
+      return NextResponse.json(
+        { error: 'Έχεις ήδη ένα αίτημα σε αναμονή για αυτή την ομάδα.' },
+        { status: 409 }
       )
     }
 
@@ -147,7 +218,13 @@ export async function POST(request: Request) {
       )
     }
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({
+      success: true,
+      /* Αν η εγγραφή δεν γράφτηκε, το λέει: το γράμμα έφυγε, αλλά το αίτημα
+         ΔΕΝ θα φαίνεται στη σελίδα της ομάδας. */
+      recorded: record.recorded,
+      recordNote: record.recorded ? null : record.reason,
+    })
   } catch (error) {
     console.error('Working group join request error:', error)
     return NextResponse.json(

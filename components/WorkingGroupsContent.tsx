@@ -48,6 +48,10 @@ export default function WorkingGroupsContent() {
   const { mode } = useNavMode()
   const cool = mode === 'cool'
   const [activeWG, setActiveWG] = useState<string>('all')
+  /* ΠΟΙΕΣ ΟΜΑΔΕΣ ΔΙΑΧΕΙΡΙΖΕΤΑΙ: ο κατάλογος των ομάδων έρχεται από τον γενικό
+     proxy ανάγνωσης, που δεν ξέρει ποιος κοιτάζει — και δεν πρέπει να μάθει.
+     Το κουμπί «Διαχείριση» το αποφασίζει ο server, σε ξεχωριστή κλήση. */
+  const [manageable, setManageable] = useState<Set<string>>(new Set())
 
   const tabCls = (selected: boolean) =>
     `inline-flex items-center gap-1.5 min-h-11 px-4 text-xs font-bold tracking-widest whitespace-nowrap border-b-2 transition-colors duration-200 ${
@@ -71,6 +75,16 @@ export default function WorkingGroupsContent() {
   }, [])
 
 
+  useEffect(() => {
+    if (!user) return
+    let alive = true
+    fetch('/api/working-groups/manage', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => { if (alive && j?.manageable) setManageable(new Set(j.manageable as string[])) })
+      .catch(() => { /* χωρίς κουμπί· η σελίδα δεν σπάει γι' αυτό */ })
+    return () => { alive = false }
+  }, [user])
+
   const groupsGridView = (
     <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -80,6 +94,8 @@ export default function WorkingGroupsContent() {
                     group={group}
                     cool={cool}
                     onJoinClick={() => setJoinModalGroup(group)}
+                    manageHref={group.Slug && manageable.has(group.Slug) ? `/working-groups/${group.Slug}/manage` : null}
+                    viewerDocId={user?.documentId || null}
                   />
                 ))}
               </div>
@@ -146,6 +162,14 @@ export default function WorkingGroupsContent() {
                           >
                             Αίτημα
                           </button>
+                        )}
+                        {group.Slug && manageable.has(group.Slug) && (
+                          <a
+                            href={`/working-groups/${group.Slug}/manage`}
+                            className="bg-coral text-charcoal px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors hover:bg-coral/90"
+                          >
+                            Διαχείριση
+                          </a>
                         )}
                       </div>
                     </div>
@@ -309,7 +333,10 @@ export default function WorkingGroupsContent() {
               {!loading && !error && groups.length > 0 && (
                 selectedGroup ? (
                   <div className="max-w-2xl mx-auto">
-                    <WorkingGroupCard group={selectedGroup} cool onJoinClick={() => setJoinModalGroup(selectedGroup)} />
+                    <WorkingGroupCard group={selectedGroup} cool
+                      onJoinClick={() => setJoinModalGroup(selectedGroup)}
+                      manageHref={selectedGroup.Slug && manageable.has(selectedGroup.Slug) ? `/working-groups/${selectedGroup.Slug}/manage` : null}
+                      viewerDocId={user?.documentId || null} />
                   </div>
                 ) : (
                   <>
@@ -376,15 +403,28 @@ function WorkingGroupCard({
   group,
   onJoinClick,
   cool,
+  manageHref,
+  viewerDocId,
 }: {
   group: WorkingGroup
   onJoinClick: () => void
   cool?: boolean
+  /** Σύνδεσμος διαχείρισης — ΜΟΝΟ για τον συντονιστή της ομάδας και το it@ */
+  manageHref?: string | null
+  /** Ποιος κοιτάζει — για να μην ζητά συμμετοχή σε ομάδα που είναι ήδη μέλος */
+  viewerDocId?: string | null
 }) {
   const [expanded, setExpanded] = useState(false)
   const groupImageUrl = getImageUrl(group.Image)
   const coordinator = group.Coordinator
   const members = visibleMembers(group.Members)
+  /* Μέλος της ομάδας (ή ο συντονιστής της) δεν κάνει αίτημα στον εαυτό του:
+     ως τις 2/12/2026 το κουμπί φαινόταν σε όλους και απλώς έστελνε email —
+     τώρα θα έγραφε και εκκρεμές αίτημα από κάποιον που είναι ήδη μέσα. */
+  const alreadyIn = !!viewerDocId && (
+    coordinator?.documentId === viewerDocId
+    || (group.Members || []).some(m => m?.documentId === viewerDocId)
+  )
   const coordinatorImageUrl = coordinator ? getImageUrl(coordinator.Image) : null
   const VISIBLE_LIMIT = 5
   const showToggle = members.length > VISIBLE_LIMIT
@@ -428,13 +468,21 @@ function WorkingGroupCard({
                 Υλικό
               </a>
             )}
-            {coordinator?.Email && (
+            {coordinator?.Email && !alreadyIn && (
               <button
                 onClick={onJoinClick}
                 className="bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors hover:bg-charcoal/90 dark:hover:bg-gray-500"
               >
                 Αίτημα Συμμετοχής
               </button>
+            )}
+            {manageHref && (
+              <a
+                href={manageHref}
+                className="bg-coral text-charcoal px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors hover:bg-coral/90"
+              >
+                Διαχείριση
+              </a>
             )}
           </div>
         </div>
@@ -615,6 +663,9 @@ function JoinGroupModal({
         body: JSON.stringify({
           coordinatorEmail,
           groupName: group.Name,
+          // Η ομάδα ταυτοποιείται από το slug: το αίτημα γράφεται πλέον ως
+          // εγγραφή, ώστε να μην ζει μόνο στο inbox του συντονιστή.
+          groupSlug: group.Slug,
           messageBody,
           userName,
           userEmail,
@@ -625,7 +676,14 @@ function JoinGroupModal({
       const data = await res.json()
 
       if (res.ok) {
-        setResult({ type: 'success', text: 'Το αίτημά σου στάλθηκε επιτυχώς!' })
+        /* Το γράμμα έφυγε. Αν ΔΕΝ γράφτηκε και η εγγραφή, το αίτημα δεν θα
+           φαίνεται στη σελίδα της ομάδας — σιωπή εδώ θα το έκρυβε. */
+        setResult({
+          type: 'success',
+          text: data?.recorded === false
+            ? 'Το αίτημά σου στάλθηκε στον/στη συντονιστή/τρια, αλλά δεν καταγράφηκε στη σελίδα της ομάδας — ενημέρωσε το it@cultureforchange.net.'
+            : 'Το αίτημά σου στάλθηκε επιτυχώς!',
+        })
       } else {
         setResult({ type: 'error', text: data.error || 'Αποτυχία αποστολής' })
       }
