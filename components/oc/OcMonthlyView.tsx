@@ -240,7 +240,7 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
         <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">
           {mode === 'admin' ? 'Μηνιαία οικονομική εικόνα' : 'Μηνιαία εικόνα'}
         </h2>
-        <span className="text-sm text-gray-400 dark:text-gray-500">έσοδα &amp; έξοδα ανά μήνα → λογιστήριο</span>
+        <span className="text-sm text-gray-400 dark:text-gray-500">έσοδα & έξοδα ανά μήνα → λογιστήριο</span>
         <span className="ml-auto flex items-center gap-3">
           {data && open && data.status !== 'pending' && (
             <span className={`px-3 py-1 rounded-full text-xs font-bold notranslate ${

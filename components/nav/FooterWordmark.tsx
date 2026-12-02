@@ -119,7 +119,7 @@ export default function FooterWordmark() {
                 <Link href="/terms" className="text-white/45 hover:text-coral transition-colors duration-200">ΠΟΛΙΤΙΚΗ</Link>
               </h3>
               <ul role="list" className="space-y-2 text-[15px] text-white">
-                <li><Link href="/terms" className={LINK}>Όροι &amp; Προϋποθέσεις</Link></li>
+                <li><Link href="/terms" className={LINK}>Όροι & Προϋποθέσεις</Link></li>
                 <li><Link href="/privacy" className={LINK}>Πολιτική Απορρήτου</Link></li>
                 <li><Link href="/cookies" className={LINK}>Πολιτική Cookies</Link></li>
                 <li><Link href="/accessibility" className={LINK}>Προσβασιμότητα</Link></li>

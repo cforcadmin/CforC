@@ -87,7 +87,7 @@ export default function StepFinancial({ draft, set, errors }: StepProps) {
           error={errors.AcceptPrivacy}
         >
           Έχω διαβάσει και αποδέχομαι τους{' '}
-          <a href={DOC_LINKS.terms} target="_blank" rel="noopener noreferrer" className="text-coral dark:text-coral-light font-medium hover:underline">Όρους &amp; Προϋποθέσεις</a>{' '}
+          <a href={DOC_LINKS.terms} target="_blank" rel="noopener noreferrer" className="text-coral dark:text-coral-light font-medium hover:underline">Όρους & Προϋποθέσεις</a>{' '}
           και την{' '}
           <a href={DOC_LINKS.privacy} target="_blank" rel="noopener noreferrer" className="text-coral dark:text-coral-light font-medium hover:underline">Πολιτική Απορρήτου</a>
         </ConsentBox>

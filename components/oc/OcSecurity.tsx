@@ -347,7 +347,7 @@ export default function OcSecurity() {
           κλειδί δεν είναι χαλασμένο επειδή είναι παλιό. */}
       <div className={CARD}>
         <div className="flex items-baseline gap-3 mb-1">
-          <h3 className={EYEBROW}>ΠΡΟΣΒΑΣΗ &amp; ΜΥΣΤΙΚΑ</h3>
+          <h3 className={EYEBROW}>ΠΡΟΣΒΑΣΗ & ΜΥΣΤΙΚΑ</h3>
           {access && (
             <span className={`text-xs font-bold ${TONE[access.state].text}`}>
               <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${TONE[access.state].dot}`} aria-hidden="true" />

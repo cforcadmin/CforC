@@ -183,7 +183,7 @@ export default function WorkingGroupProposalModal({
             </p>
             <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">
               Μάθε περισσότερα για τις <strong>Ομάδες Εργασίας</strong> στον{' '}
-              <a href={REGULATION_URL} className="text-coral hover:underline">Εσωτερικό Κανονισμό</a> του δικτύου (σελ. 12 &amp; 13).
+              <a href={REGULATION_URL} className="text-coral hover:underline">Εσωτερικό Κανονισμό</a> του δικτύου (σελ. 12 & 13).
             </p>
 
             <div className="space-y-4">

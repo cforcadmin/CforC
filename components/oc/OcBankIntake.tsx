@@ -279,7 +279,7 @@ export default function OcBankIntake({ canIssue, canManual = false, members, onI
     <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
       <button type="button" onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 text-left">
         <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">Αναφορά Εσόδων/Εξόδων</h2>
-        <span className="text-sm text-gray-400 dark:text-gray-500">μηνιαία επικόλληση τράπεζας → αποδείξεις &amp; έξοδα</span>
+        <span className="text-sm text-gray-400 dark:text-gray-500">μηνιαία επικόλληση τράπεζας → αποδείξεις & έξοδα</span>
         <span className={`ml-auto text-coral transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">▼</span>
       </button>
 

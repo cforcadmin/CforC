@@ -224,7 +224,7 @@ export default function OcContracts({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
       <button type="button" onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 text-left" aria-expanded={open}>
-        <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">Συνεργάτες &amp; Συμβάσεις</h2>
+        <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">Συνεργάτες & Συμβάσεις</h2>
         <span className="text-sm text-gray-400 dark:text-gray-500">μητρώο συμβάσεων και πληρωμών</span>
         {rows.length > 0 && (
           <span className="px-2.5 py-0.5 rounded-full bg-coral/15 text-coral text-xs font-bold notranslate">{rows.length}</span>

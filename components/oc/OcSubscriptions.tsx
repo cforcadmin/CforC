@@ -408,7 +408,7 @@ export default function OcSubscriptions({ members, canRemind, canIssue, onIssued
             για μαζική αποστολή στη λίστα. Το email φεύγει από το finance@ με τα στοιχεία πληρωμής, τα έτη που
             εκκρεμούν ανά μέλος και το κουμπί «Έκανα την κατάθεση». Όταν μέλος δηλώσει πληρωμή, το όνομά του γίνεται
             <span className="text-teal-600 dark:text-teal-300 font-bold"> 💶 teal</span> — κλικ πάνω του → «Έκδοση απόδειξης»
-            (απόδειξη + email + ενημέρωση πληρωμών αυτόματα). Υπενθυμίσεις: Financer &amp; Community · Έκδοση: μόνο Financer.
+            (απόδειξη + email + ενημέρωση πληρωμών αυτόματα). Υπενθυμίσεις: Financer & Community · Έκδοση: μόνο Financer.
           </p>
           {bulkProgress && (
             <p className="text-sm font-medium text-charcoal dark:text-gray-200" role="status">Μαζική αποστολή: {bulkProgress}</p>

@@ -142,7 +142,7 @@ export default function OcAdmin({ canEdit, canDispatch, canContracts = false, co
 
       {/* Σύνδεσμοι */}
       <div key="links" className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
-        <h2 className="text-xl font-bold text-charcoal dark:text-gray-100 mb-4">Έγγραφα &amp; εργαλεία</h2>
+        <h2 className="text-xl font-bold text-charcoal dark:text-gray-100 mb-4">Έγγραφα & εργαλεία</h2>
         <ul className="space-y-2.5">
           {LINKS.map(l => (
             <li key={l.href}>

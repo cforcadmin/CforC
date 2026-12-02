@@ -49,7 +49,7 @@ export default function OcAgenda() {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-4 mb-5">
-        <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">Ημερήσια διάταξη &amp; πρακτικά</h2>
+        <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100">Ημερήσια διάταξη & πρακτικά</h2>
         <span className="flex items-center gap-2">
           <button type="button" onClick={() => load(true)} disabled={refreshing || loading}
             title="Ανάγνωση του εγγράφου τώρα, χωρίς αναμονή του 15λέπτου"
