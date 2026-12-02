@@ -28,6 +28,7 @@ interface PaidClaim {
   due?: number | null
   dueClaimedAt?: string | null
   dueSettledAt?: string | null
+  dueReceiptUrl?: string | null
   pdfUrl: string | null
   folderUrl: string | null
 }
@@ -128,6 +129,7 @@ export default function OcExpenseClaims() {
   // Διόρθωση οφειλής: η εκκαθάριση ήταν μονόδρομη και ένα λάθος ποσό
   // απαιτούσε επέμβαση στη βάση. Ανοίγει ΜΟΝΟ όσο το μέλος δεν έχει πληρώσει.
   const [fixDue, setFixDue] = useState<{ id: string; amount: string; note: string; notify: boolean } | null>(null)
+  const [settle, setSettle] = useState<{ id: string; date: string } | null>(null)
 
   const load = useCallback(() => {
     fetch(`/api/oc/expense-claims?month=${encodeURIComponent(month)}`)
@@ -174,6 +176,38 @@ export default function OcExpenseClaims() {
       // Η σιωπή δεν είναι επιβεβαίωση: λέμε ΑΝ έφυγε γράμμα και αν απέτυχε
       if (notify && json?.emailSent === false) {
         setError(`Το ποσό διορθώθηκε σε ${money(json.due)} €, αλλά το email ΔΕΝ στάλθηκε — το μέλος βλέπει ακόμη το παλιό.`)
+      }
+      load()
+    } catch (err: any) {
+      setError(err?.message || 'Κάτι πήγε στραβά')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /**
+   * ΕΙΣΠΡΑΞΗ ΟΦΕΙΛΗΣ — εκδίδει παραστατικό, άρα ΚΑΙΕΙ αριθμό σειράς.
+   *
+   * Δεν ξεγίνεται: η ΑΠ. ΕΙΣ. είναι ενιαία σειρά. Γι' αυτό η οθόνη λέει
+   * ΠΡΙΝ τι ακριβώς θα συμβεί, και μετά λέει τι ΕΓΙΝΕ — αριθμό απόδειξης,
+   * αν γράφτηκε στο ΕΣΟΔΑ, αν έφυγε το γράμμα. Η σιωπή δεν είναι επιτυχία.
+   */
+  async function settleDue(c: PaidClaim, paymentDate: string) {
+    setBusy(c.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/oc/expense-claims', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: c.id, action: 'settle-due', paymentDate }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || 'Αποτυχία')
+      setSettle(null)
+      const gaps: string[] = []
+      if (json?.sheetSynced === false) gaps.push('ΔΕΝ γράφτηκε στο ΕΣΟΔΑ (πορτοκαλί «χειροκίνητα»)')
+      if (json?.emailSent === false) gaps.push('ΔΕΝ στάλθηκε το email με την απόδειξη')
+      if (gaps.length) {
+        setError(`Εκδόθηκε η ΑΠ. ΕΙΣ. ${json?.receiptNumber} για ${money(json?.due || 0)} €, αλλά: ${gaps.join(' · ')}.`)
       }
       load()
     } catch (err: any) {
@@ -616,6 +650,14 @@ export default function OcExpenseClaims() {
                             {c.dueSettledAt ? '· εισπράχθηκε'
                               : c.dueClaimedAt ? '· δήλωσε κατάθεση, εκκρεμεί επιβεβαίωση'
                                 : '· δεν έχει πληρώσει ακόμη'}
+                            {/* Το αποδεικτικό που ανέβασε το μέλος: η επιβεβαίωση
+                                γίνεται ΑΦΟΥ το δει κάποιος, όχι στα τυφλά. */}
+                            {c.dueReceiptUrl && (
+                              <a href={c.dueReceiptUrl} target="_blank" rel="noopener noreferrer"
+                                className="ml-2 font-bold text-coral dark:text-coral-light hover:underline">
+                                αποδεικτικό ↗
+                              </a>
+                            )}
                             {data.canPay && !c.dueSettledAt && !c.dueClaimedAt && fixDue?.id !== c.id && (
                               <button type="button"
                                 onClick={() => setFixDue({ id: c.id, amount: String(c.due).replace('.', ','), note: '', notify: true })}
@@ -623,7 +665,48 @@ export default function OcExpenseClaims() {
                                 Διόρθωση
                               </button>
                             )}
+                            {data.canPay && !c.dueSettledAt && settle?.id !== c.id && (
+                              <button type="button"
+                                onClick={() => setSettle({ id: c.id, date: new Date().toISOString().slice(0, 10) })}
+                                className="ml-2 font-bold text-emerald-700 dark:text-emerald-300 hover:underline">
+                                Εισπράχθηκε
+                              </button>
+                            )}
                           </p>
+
+                          {/* ΔΕΥΤΕΡΗ ΠΥΛΗ: το κουμπί καίει αριθμό από την ενιαία
+                              σειρά ΑΠ. ΕΙΣ. και στέλνει γράμμα στο μέλος. Η οθόνη
+                              το λέει ΠΡΙΝ, με νούμερα, όχι μετά. */}
+                          {settle?.id === c.id && (
+                            <div className="mt-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700">
+                              <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 mb-2">
+                                Είσπραξη {money(c.due || 0)} € — θα εκδοθεί «Απόδειξη έκτακτης συνδρομής»
+                              </p>
+                              <label className="block text-xs text-gray-700 dark:text-gray-200 mb-2">
+                                Ημερομηνία κατάθεσης
+                                <span className="text-gray-500 dark:text-gray-400"> (ορίζει τον μήνα στα ΕΣΟΔΑ)</span>
+                                <input type="date" value={settle.date}
+                                  onChange={e => setSettle(p => p && ({ ...p, date: e.target.value }))}
+                                  className="mt-1 block w-44 px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm" />
+                              </label>
+                              <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                                Θα γίνουν <strong>τέσσερα</strong> πράγματα: απόδειξη με νέο αριθμό ΑΠ. ΕΙΣ.,
+                                γραμμή στο ΕΣΟΔΑ, αρχειοθέτηση του PDF στον φάκελο του μήνα, και email με
+                                την απόδειξη στο μέλος. <strong>Ο αριθμός απόδειξης δεν ξεγίνεται.</strong>
+                              </p>
+                              <div className="flex gap-2">
+                                <button type="button" disabled={busy === c.id || !/^\d{4}-\d{2}-\d{2}$/.test(settle.date)}
+                                  onClick={() => settleDue(c, settle.date)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50">
+                                  {busy === c.id ? 'Εκδίδεται…' : `Έκδοση απόδειξης ${money(c.due || 0)} €`}
+                                </button>
+                                <button type="button" onClick={() => setSettle(null)} disabled={busy === c.id}
+                                  className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-bold text-charcoal dark:text-gray-200">
+                                  Άκυρο
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           {fixDue?.id === c.id && (() => {
                             const v = parseAmountLoose(fixDue.amount)
                             const ok = Number.isFinite(v) && v >= 0

@@ -11,6 +11,10 @@ import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, expenseClaimPaidEmailHtml, expenseClaimDueEmailHtml, expenseClaimDueCorrectedEmailHtml, expenseClaimDueUrl, CFORC_IBAN, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { generateExpenseClaimDueToken } from '@/lib/auth'
 import { reArchiveExpenseClaim } from '@/lib/expenseClaimReArchive'
+import { createReceipt, syncReceiptToSheet, athensToday } from '@/lib/receipts'
+import { generateReceiptPdf, EXTRAORDINARY_KIND_LABEL } from '@/lib/receiptPdf'
+import { formatAmountForName } from '@/lib/invoiceFilename'
+import { manualReceiptEmailHtml } from '@/lib/ocEmails'
 import { strapiFetch } from '@/lib/strapiFetch'
 
 export const maxDuration = 60
@@ -71,7 +75,10 @@ export async function GET(req: NextRequest) {
   const auth = await authorize()
   if ('error' in auth) return auth.error
 
-  const res = await strapi('/expense-claims?pagination[limit]=200&sort=SubmittedAt:desc')
+  // Το DueReceipt είναι media: θέλει populate, ΟΧΙ fields[] — με fields[]
+  // η Strapi γυρίζει 400 (μετρημένο). Χωρίς αυτό ο/η Financer καλείται να
+  // επιβεβαιώσει είσπραξη χωρίς να δει το αποδεικτικό που ανέβηκε.
+  const res = await strapi('/expense-claims?pagination[limit]=200&sort=SubmittedAt:desc&populate[DueReceipt]=true')
   if (!res.ok) return NextResponse.json({ error: 'Αποτυχία φόρτωσης' }, { status: 502 })
   const all = (res.json?.data || []).map((c: any) => ({ ...c, Payable: Number(c.Payable) || 0 }))
   const now = new Date()
@@ -143,6 +150,7 @@ export async function GET(req: NextRequest) {
       due: c.DueFromMember != null ? Number(c.DueFromMember) : null,
       dueClaimedAt: c.DueClaimedAt || null,
       dueSettledAt: c.DueSettledAt || null,
+      dueReceiptUrl: c.DueReceipt?.url || null,
       pdfUrl: c.PdfUrl, folderUrl: c.FolderUrl,
     }))
 
@@ -170,7 +178,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
   const id = String(body?.id || '').replace(/[^a-z0-9]/gi, '')
   const action = String(body?.action || '')
-  if (!id || (action !== 'paid' && action !== 'archive' && action !== 'correct-due')) {
+  if (!id || (action !== 'paid' && action !== 'archive' && action !== 'correct-due' && action !== 'settle-due')) {
     return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
   }
 
@@ -181,6 +189,150 @@ export async function POST(request: NextRequest) {
    * ξαναχτίζεται το PDF και ξανακατεβαίνουν τα συνημμένα από τη Βιβλιοθήκη —
    * τίποτα δεν ζητείται ξανά από το μέλος.
    */
+  /**
+   * ΕΙΣΠΡΑΞΗ ΟΦΕΙΛΗΣ — το μέλος κατέθεσε ό,τι όφειλε.
+   *
+   * Κλείνει τον κύκλο της αντίστροφης εκκαθάρισης: το εξοδολόγιο στα 0 έχει
+   * ήδη μηδενίσει το ΕΞΟΔΟ του μήνα· η επιστροφή είναι ΕΣΟΔΟ και χρειάζεται
+   * δικό της παραστατικό, στον δικό του φάκελο, για να ταιριάξει με την
+   * πίστωση της τράπεζας. Το κλειδί του matcher είναι το ΠΟΣΟ, και το ποσό
+   * μπαίνει στο όνομα του αρχείου από τη `syncReceiptToSheet`.
+   *
+   * ΔΕΝ απαιτεί `DueClaimedAt`: η τράπεζα είναι η αλήθεια, όχι η δήλωση του
+   * μέλους. Ο/η Financer μπορεί να δει την πίστωση και να την κλείσει χωρίς
+   * να έχει ανεβάσει κανείς αποδεικτικό.
+   *
+   * Η σειρά είναι σκόπιμη: απόδειξη → PDF → DueSettledAt → ΕΣΟΔΑ → email.
+   * Αν πέσει το γράψιμο του DueSettledAt, η απόδειξη ΥΠΑΡΧΕΙ ήδη και το
+   * λέμε με τον αριθμό της — δεν αφήνουμε την οφειλή να φαίνεται ανοιχτή
+   * χωρίς να ξέρει κανείς ότι εκδόθηκε παραστατικό.
+   */
+  if (action === 'settle-due') {
+    const cur = await strapi(`/expense-claims/${id}?populate[linkedMember][fields][0]=AM&populate[linkedMember][fields][1]=documentId`)
+    const c = cur.json?.data
+    if (!c) return NextResponse.json({ error: 'Το εξοδολόγιο δεν βρέθηκε' }, { status: 404 })
+
+    const due = Math.round((Number(c.DueFromMember) || 0) * 100) / 100
+    if (due <= 0) {
+      return NextResponse.json({ error: 'Αυτό το εξοδολόγιο δεν έχει οφειλή προς είσπραξη' }, { status: 409 })
+    }
+    if (c.DueSettledAt) {
+      // Ήδη κλεισμένη: δεν είναι σφάλμα, και ΔΕΝ εκδίδεται δεύτερη απόδειξη
+      return NextResponse.json({ ok: true, alreadySettled: true, settledAt: c.DueSettledAt })
+    }
+
+    const claimNumber = String(c.ClaimNumber || '')
+    const memberName = String(c.MemberName || '').trim()
+    const memberEmail = String(c.MemberEmail || '').trim()
+    // Η ημερομηνία ΚΑΤΑΘΕΣΗΣ ορίζει τον μήνα του ΕΣΟΔΑ (απόφαση λογιστηρίου),
+    // όχι η μέρα που το πατάει ο/η Financer. Default: σήμερα.
+    const paymentDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body?.paymentDate || ''))
+      ? String(body.paymentDate)
+      : athensToday()
+    // «Έκτακτη εισφορά» στην ΑΙΤΙΟΛΟΓΙΑ (απόφαση 2/12/2026) και
+    // «Απόδειξη έκτακτης συνδρομής» στο Είδος: δύο διαφορετικές λέξεις,
+    // επίτηδες — το ΕΙΔΟΣ του παραστατικού δεν είναι η ΑΙΤΙΑ της είσπραξης.
+    const itemLabel = `Έκτακτη εισφορά — επιστροφή από εξοδολόγιο ${claimNumber}`
+
+    let receiptNumber: number | null = null
+    let receiptDocId = ''
+    let pdfBase64: string | null = null
+    try {
+      const financer = await getSeatHolder('financer')
+      const created = await createReceipt({
+        type: 'extraordinary',
+        amount: due,
+        paymentDate,
+        issueDate: athensToday(),
+        memberName: memberName || null,
+        memberDocId: c.linkedMember?.documentId || undefined,
+        paymentMethod: 'bank',
+        notes: `Επιστροφή από εξοδολόγιο ${claimNumber}`,
+        createdBy: `financer:${auth.memberId}`,
+      })
+      receiptNumber = created.number
+      receiptDocId = created.documentId || ''
+      const pdf = await generateReceiptPdf({
+        name: memberName,
+        email: memberEmail,
+        // Το λογιστήριο μιλά με ΑΜ — αν το εξοδολόγιο είναι δεμένο με μέλος,
+        // μπαίνει στο παραστατικό· αλλιώς η γραμμή λείπει, δεν γράφει «—».
+        am: typeof c.linkedMember?.AM === 'number' ? c.linkedMember.AM : '',
+        year: Number(paymentDate.slice(0, 4)),
+        receiptNumber: created.number,
+        registrationFee: 0,
+        subscriptionFee: due,
+        date: new Date(),
+        paymentMethod: 'Τραπεζική κατάθεση',
+        financerName: financer?.name || null,
+        customItemLabel: itemLabel,
+        kindLabel: EXTRAORDINARY_KIND_LABEL,
+        periodLabel: '—',
+      })
+      pdfBase64 = Buffer.from(pdf).toString('base64')
+    } catch (e) {
+      console.error('oc/expense-claims: settle-due receipt failed', e)
+      return NextResponse.json({
+        error: `Η απόδειξη δεν εκδόθηκε: ${e instanceof Error ? e.message : 'άγνωστο σφάλμα'}`,
+      }, { status: 502 })
+    }
+
+    const settledAt = new Date().toISOString()
+    const upd = await strapi(`/expense-claims/${id}`, 'PUT', { DueSettledAt: settledAt })
+    if (!upd.ok) {
+      console.error('oc/expense-claims: settle-due stored receipt but claim write failed', upd.status)
+      return NextResponse.json({
+        error: `Εκδόθηκε η ΑΠ. ΕΙΣ. ${receiptNumber} αλλά το εξοδολόγιο ${claimNumber} ΔΕΝ σημειώθηκε ως εξοφλημένο. Μην ξαναπατήσεις το κουμπί — θα βγει δεύτερη απόδειξη.`,
+        receiptNumber,
+      }, { status: 502 })
+    }
+
+    // ΕΣΟΔΑ + αρχειοθέτηση του PDF στον φάκελο του μήνα (best-effort, awaited)
+    let sheetSynced = false
+    try {
+      sheetSynced = await syncReceiptToSheet(receiptDocId, {
+        number: receiptNumber as number,
+        type: 'extraordinary',
+        amount: due,
+        paymentDate,
+        issueDate: athensToday(),
+        memberName: memberName || null,
+        method: 'bank',
+        typeLabel: 'Έκτακτη εισφορά',
+        pdfBase64,
+        pdfName: `${memberName || 'χωρίς όνομα'}_ΑΠ. ΕΙΣ. ${receiptNumber}_${athensToday().split('-').reverse().join('-')}_${formatAmountForName(due)}.pdf`,
+      })
+    } catch (e) {
+      console.error('oc/expense-claims: settle-due sheet sync failed (non-fatal)', e)
+    }
+
+    let emailSent: boolean | null = null
+    if (memberEmail) {
+      try {
+        const financer = await getSeatHolder('financer')
+        const tpl = manualReceiptEmailHtml(
+          memberName.split(/\s+/)[0] || 'μέλος',
+          itemLabel,
+          financer?.engName || financer?.name || 'Culture for Change — Finance',
+        )
+        emailSent = await sendOcEmail(memberEmail, tpl.subject, tpl.html, {
+          from: FINANCE_FROM,
+          replyTo: FINANCE_EMAIL,
+          cc: [FINANCE_EMAIL],
+          attachments: [{ filename: `apodeixi-eispraxis-${receiptNumber}.pdf`, content: pdfBase64 as string }],
+        })
+        if (!emailSent) console.error('oc/expense-claims: settle-due receipt email not sent', claimNumber)
+      } catch (e) {
+        console.error('oc/expense-claims: settle-due receipt email failed', e)
+        emailSent = false
+      }
+    }
+
+    return NextResponse.json({
+      ok: true, claimNumber, due, receiptNumber, settledAt, sheetSynced, emailSent,
+    })
+  }
+
   /**
    * ΔΙΟΡΘΩΣΗ ΕΚΚΑΘΑΡΙΣΗΣ — το ποσό που οφείλει το μέλος ήταν λάθος.
    *
