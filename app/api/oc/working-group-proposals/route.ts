@@ -9,7 +9,7 @@ import {
   groupPayloadFromProposal, uniqueSlug, nextSortOrder, blockingReason, composeDescription,
 } from '@/lib/workingGroupCreation'
 import { groupApprovedEmail, groupRejectedEmail } from '@/lib/workingGroupEmails'
-import { sendOcEmailOrWarn, COMMUNITY_FROM } from '@/lib/ocEmails'
+import { sendOcEmailOrWarn, COMMUNITY_FROM, IT_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { groupManageUrl } from '@/lib/workingGroupManage'
 
@@ -218,8 +218,12 @@ async function notifyProposer(documentId: string, row: any) {
     })
   }
 
+  /* ΚΟΙΝΟΠΟΙΗΣΗ σε it@ και hello@ (3/12/2026): η κρίση μιας πρότασης είναι
+     απόφαση του δικτύου, όχι ιδιωτική αλληλογραφία — και όποιος δεχτεί
+     απάντηση από τον προτείνοντα πρέπει να ξέρει τι διάβασε εκείνος. */
   const sent = await sendOcEmailOrWarn(
-    `working-group-proposal ${status}`, email, tpl.subject, tpl.html, { from: COMMUNITY_FROM })
+    `working-group-proposal ${status}`, email, tpl.subject, tpl.html,
+    { from: COMMUNITY_FROM, cc: [IT_EMAIL, ADMIN_EMAIL] })
   if (!sent) {
     return { ok: false as const, status: 502,
       error: 'Το γράμμα ΔΕΝ στάλθηκε — τίποτα δεν σφραγίστηκε, ξαναδοκίμασε' }
