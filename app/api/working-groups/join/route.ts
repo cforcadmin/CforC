@@ -79,7 +79,10 @@ export async function POST(request: Request) {
         reply_to: userEmail,
         to: [coordinatorEmail],
         cc: ['hello@cultureforchange.net', userEmail],
-        subject: `Αίτημα Συμμετοχής στην Ομάδα Εργασίας: ${escapeHtml(groupName)} — ${escapeHtml(userName)}`,
+        // ΤΟ ΘΕΜΑ ΕΙΝΑΙ ΑΠΛΟ ΚΕΙΜΕΝΟ, ΟΧΙ HTML.
+        // Το escapeHtml ανήκει στο σώμα· εδώ έστελνε «Digital Transformation
+        // &amp; AI» στην οθόνη του παραλήπτη (αναφορά μέλους 2/12/2026).
+        subject: `Αίτημα Συμμετοχής στην Ομάδα Εργασίας: ${groupName} — ${userName}`,
         html: `
           <!DOCTYPE html>
           <html>

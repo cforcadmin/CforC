@@ -57,7 +57,8 @@ export async function POST(request: Request) {
         from: 'Culture for Change <noreply@cultureforchange.net>',
         reply_to: senderEmail || undefined,
         to: ['it@cultureforchange.net'],
-        subject: `Αναφορά / Πρόταση — ${senderName ? escapeHtml(senderName) : 'Ανώνυμος επισκέπτης'}`,
+        // Απλό κείμενο — δες working-groups/join: το escapeHtml μένει στο σώμα.
+        subject: `Αναφορά / Πρόταση — ${senderName || 'Ανώνυμος επισκέπτης'}`,
         html: `
           <!DOCTYPE html>
           <html>
