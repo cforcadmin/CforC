@@ -36,8 +36,10 @@ type Proposal = {
   ArchivedAt?: string | null
   DecidedAt?: string | null
   SubmittedAt?: string | null
-  /** Πότε έφυγε το γράμμα στον προτείνοντα — η σφραγίδα του «μία φορά» */
+  /** Πότε ειδοποιήθηκε ότι ΠΑΡΑΛΑΒΑΜΕ την πρόταση (γράφεται στην υποβολή) */
   NotifiedAt?: string | null
+  /** Πότε έφυγε το γράμμα ΤΗΣ ΚΡΙΣΗΣ — η σφραγίδα του «μία φορά» */
+  DecisionNotifiedAt?: string | null
   createdAt?: string
   /** Η ομάδα που γεννήθηκε από την πρόταση — null όσο δεν έχει γεννηθεί */
   CreatedGroup?: { documentId: string; Name?: string | null; Slug?: string | null } | null
@@ -130,7 +132,7 @@ export default function OcWorkingGroupProposals() {
         }
       }
       /* Η έγκριση στέλνει ΜΟΝΗ ΤΗΣ το γράμμα. Αν δεν έφυγε, το λέει εδώ και
-         το κουμπί εφεδρείας μένει — χωρίς NotifiedAt δεν σφραγίστηκε. */
+         το κουμπί εφεδρείας μένει — χωρίς DecisionNotifiedAt δεν σφραγίστηκε. */
       if (j.notified) {
         setGroupMsg(m => ({
           ...m,
@@ -194,7 +196,7 @@ export default function OcWorkingGroupProposals() {
         setGroupMsg(m => ({ ...m, [key]: j?.error || `Αποτυχία (HTTP ${res.status})` }))
         return
       }
-      setRows(rs => rs.map(r => (r.documentId === id ? { ...r, NotifiedAt: j.notifiedAt } : r)))
+      setRows(rs => rs.map(r => (r.documentId === id ? { ...r, DecisionNotifiedAt: j.notifiedAt } : r)))
       setGroupMsg(m => ({
         ...m,
         [key]: `Στάλθηκε${j.stamped === false ? ' — ΠΡΟΣΟΧΗ: η σφραγίδα δεν γράφτηκε, μην ξαναπατήσεις' : ''}`,
@@ -443,9 +445,9 @@ export default function OcWorkingGroupProposals() {
                             της· η απόρριψη περιμένει άνθρωπο — και τηλέφωνο. */}
                         {(r.Status === 'approved' || r.Status === 'rejected') && (
                           <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
-                            {r.NotifiedAt ? (
+                            {r.DecisionNotifiedAt ? (
                               <p className="text-xs text-charcoal dark:text-gray-200">
-                                Γράμμα: <span className="font-bold">στάλθηκε</span> {grDate(String(r.NotifiedAt))}
+                                Γράμμα: <span className="font-bold">στάλθηκε</span> {grDate(String(r.DecisionNotifiedAt))}
                                 <span className="block text-gray-500 dark:text-gray-400">
                                   Δεύτερο γράμμα δεν στέλνεται — η σφραγίδα το φράζει.
                                 </span>

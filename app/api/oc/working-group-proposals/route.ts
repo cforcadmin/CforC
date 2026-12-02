@@ -78,6 +78,7 @@ const FIELDS =
   + '&fields[7]=Phone&fields[8]=Facebook&fields[9]=Links&fields[10]=MemberAm'
   + '&fields[11]=Status&fields[12]=Notes&fields[13]=Archived&fields[14]=ArchivedAt'
   + '&fields[15]=DecidedAt&fields[16]=NotifiedAt&fields[17]=SubmittedAt'
+  + '&fields[18]=DecisionNotifiedAt'
   + '&populate[CreatedGroup][fields][0]=Name&populate[CreatedGroup][fields][1]=Slug'
 
 /**
@@ -172,12 +173,17 @@ async function createGroupFromProposal(documentId: string, row: any) {
  * και, όπως ζητήθηκε (3/12/2026), να προηγηθεί ένα τηλέφωνο. Αυτόματο
  * γράμμα απόρριψης είναι ο τρόπος να χάσεις μέλος.
  *
- * ΤΟ NotifiedAt ΕΙΝΑΙ Η ΣΦΡΑΓΙΔΑ: γράφεται ΜΟΝΟ αν το γράμμα όντως έφυγε,
+ * ΤΟ DecisionNotifiedAt ΕΙΝΑΙ Η ΣΦΡΑΓΙΔΑ: γράφεται ΜΟΝΟ αν το γράμμα έφυγε,
  * και φράζει κάθε δεύτερη αποστολή — από το κουμπί ή από οπουδήποτε.
  */
 async function notifyProposer(documentId: string, row: any) {
-  if (row?.NotifiedAt) {
-    return { ok: false as const, status: 409, error: `Έχει ήδη ειδοποιηθεί (${row.NotifiedAt})` }
+  /* ΟΧΙ το NotifiedAt: εκείνο είναι η ΠΑΡΑΛΑΒΗ της πρότασης, γραμμένη από
+     το app/api/working-groups/propose κλάσματα μετά την υποβολή. Αν φύλαγε
+     αυτό το γράμμα, καμία πρόταση δεν θα ειδοποιούνταν ποτέ για την κρίση
+     της — γεννιούνται όλες «ειδοποιημένες» (3/12/2026). */
+  if (row?.DecisionNotifiedAt) {
+    return { ok: false as const, status: 409,
+      error: `Το γράμμα της κρίσης έχει ήδη σταλεί (${row.DecisionNotifiedAt})` }
   }
   const status = row?.Status
   if (status !== 'approved' && status !== 'rejected') {
@@ -220,7 +226,7 @@ async function notifyProposer(documentId: string, row: any) {
   }
 
   const now = new Date().toISOString()
-  const stamp = await strapi(`/working-group-proposals/${documentId}`, 'PUT', { NotifiedAt: now })
+  const stamp = await strapi(`/working-group-proposals/${documentId}`, 'PUT', { DecisionNotifiedAt: now })
   return { ok: true as const, notifiedAt: now, to: email, stamped: stamp.ok }
 }
 
@@ -317,9 +323,9 @@ export async function PUT(request: NextRequest) {
   /* Η ΕΓΚΡΙΣΗ ΕΙΔΟΠΟΙΕΙ ΜΟΝΗ ΤΗΣ (3/12/2026). Η απόρριψη ΟΧΙ: φεύγει με
      κουμπί, ώστε να προηγηθεί ένα τηλέφωνο. Η αποτυχία της ειδοποίησης δεν
      ακυρώνει την έγκριση — επιστρέφεται χωριστά και το κουμπί μένει ως
-     εφεδρεία, γιατί χωρίς NotifiedAt δεν σφραγίστηκε τίποτα. */
+     εφεδρεία, γιατί χωρίς DecisionNotifiedAt δεν σφραγίστηκε τίποτα. */
   let notified: any = null
-  if (patch.Status === 'approved' && !row?.NotifiedAt && groupSlug) {
+  if (patch.Status === 'approved' && !row?.DecisionNotifiedAt && groupSlug) {
     const n = await notifyProposer(documentId, {
       ...row, ...patch,
       CreatedGroup: { Slug: groupSlug, Name: groupName || row?.Title },
