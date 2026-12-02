@@ -5,6 +5,9 @@ import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { canArchive, statusPatch, PROPOSAL_STATUSES, type ProposalStatus } from '@/lib/workingGroupProposals'
 import { strapiFetch } from '@/lib/strapiFetch'
+import {
+  groupPayloadFromProposal, uniqueSlug, nextSortOrder, blockingReason,
+} from '@/lib/workingGroupCreation'
 
 /**
  * ΠΡΟΤΑΣΕΙΣ ΝΕΩΝ ΟΜΑΔΩΝ ΕΡΓΑΣΙΑΣ — ανάγνωση για όλο το ΔΣ, απόφαση από
@@ -65,6 +68,88 @@ const FIELDS =
   + '&fields[7]=Phone&fields[8]=Facebook&fields[9]=Links&fields[10]=MemberAm'
   + '&fields[11]=Status&fields[12]=Notes&fields[13]=Archived&fields[14]=ArchivedAt'
   + '&fields[15]=DecidedAt&fields[16]=NotifiedAt&fields[17]=SubmittedAt'
+  + '&populate[CreatedGroup][fields][0]=Name&populate[CreatedGroup][fields][1]=Slug'
+
+/**
+ * Η ΔΗΜΙΟΥΡΓΙΑ ΤΗΣ ΟΜΑΔΑΣ — ΕΝΑ ΚΛΙΚ, ΤΡΙΑ ΣΥΣΤΗΜΑΤΑ, ΧΩΡΙΣΤΗ ΑΝΑΦΟΡΑ.
+ *
+ * Η σειρά είναι σκόπιμη: πρώτα γεννιέται η ομάδα (αυτό θέλει ο χρήστης),
+ * μετά συνδέεται με την πρόταση. Αν πέσει το δεύτερο, η ομάδα ΥΠΑΡΧΕΙ και
+ * το λέμε ρητά με το όνομά της — αλλιώς το επόμενο κλικ φτιάχνει δεύτερη.
+ *
+ * ΜΑΡΤΥΡΑΣ ΠΡΙΝ ΤΗ ΓΡΑΦΗ: αν υπάρχει ήδη ομάδα με το ίδιο όνομα, δεν
+ * δημιουργείται άλλη — συνδέεται η υπάρχουσα. Έτσι μια μισοτελειωμένη
+ * προηγούμενη προσπάθεια επισκευάζεται με το ίδιο κουμπί.
+ */
+async function createGroupFromProposal(documentId: string, row: any) {
+  const already = row?.CreatedGroup?.documentId || null
+  const blocked = blockingReason(row, !!already)
+  if (blocked) return { ok: false as const, status: 409, error: blocked }
+
+  // ΟΛΕΣ οι ομάδες, και οι αδημοσίευτες: το status=draft δίνει κάθε έγγραφο,
+  // άρα η διεύθυνση δεν συγκρούεται με ομάδα που απλώς δεν φαίνεται.
+  const list = await strapi(
+    '/working-groups?pagination[limit]=200&status=draft'
+    + '&fields[0]=Name&fields[1]=Slug&fields[2]=SortOrder')
+  if (!list.ok) {
+    return { ok: false as const, status: 502,
+      error: `Δεν μπόρεσα να διαβάσω τις υπάρχουσες ομάδες (HTTP ${list.status}) — τίποτα δεν δημιουργήθηκε` }
+  }
+  const groups: any[] = list.json?.data || []
+
+  const title = String(row.Title || '').trim()
+  const twin = groups.find(g => String(g.Name || '').trim() === title)
+  if (twin) {
+    const linked = await strapi(`/working-group-proposals/${documentId}`, 'PUT',
+      { CreatedGroup: { connect: [twin.documentId] } })
+    return { ok: true as const, groupDocId: twin.documentId, slug: twin.Slug,
+      name: twin.Name, reused: true, proposalLinked: linked.ok, coordinatorSet: null }
+  }
+
+  // Ο συντονιστής είναι ΤΟ ΜΕΛΟΣ ΠΟΥ ΠΡΟΤΕΙΝΕ. Δύο τρόποι ταυτοποίησης,
+  // γιατί ο ΑΜ μπορεί να λείπει από παλιά πρόταση· το email είναι το εφεδρικό.
+  let coordinatorDocId: string | null = null
+  const am = Number(row.MemberAm)
+  if (Number.isFinite(am) && am > 0) {
+    const r = await strapi(`/members?filters[AM][$eq]=${am}&fields[0]=AM&pagination[limit]=1`)
+    coordinatorDocId = r.json?.data?.[0]?.documentId || null
+  }
+  if (!coordinatorDocId && row.ProposerEmail) {
+    const r = await strapi(
+      `/members?filters[Email][$eqi]=${encodeURIComponent(String(row.ProposerEmail))}`
+      + '&fields[0]=Email&pagination[limit]=1')
+    coordinatorDocId = r.json?.data?.[0]?.documentId || null
+  }
+
+  const payload = groupPayloadFromProposal(row, {
+    slug: uniqueSlug(title, groups.map(g => g.Slug)),
+    coordinatorDocId,
+    sortOrder: nextSortOrder(groups),
+    publishedAt: new Date().toISOString(),
+  })
+
+  const created = await strapi('/working-groups', 'POST', payload)
+  if (!created.ok) {
+    return { ok: false as const, status: created.status,
+      error: created.status === 403
+        ? 'Το διακριτικό του site δεν έχει δικαίωμα create στις «Ομάδες Εργασίας» — Strapi Cloud → Settings → API Tokens'
+        : `Η δημιουργία της ομάδας απέτυχε (HTTP ${created.status}) — τίποτα δεν δημιουργήθηκε` }
+  }
+  const groupDocId = created.json?.data?.documentId || ''
+
+  const linked = await strapi(`/working-group-proposals/${documentId}`, 'PUT',
+    { CreatedGroup: { connect: [groupDocId] } })
+
+  return {
+    ok: true as const,
+    groupDocId,
+    slug: created.json?.data?.Slug || payload.Slug,
+    name: payload.Name,
+    reused: false,
+    proposalLinked: linked.ok,
+    coordinatorSet: !!coordinatorDocId,
+  }
+}
 
 export async function GET() {
   const auth = await authorize(false)
@@ -133,5 +218,61 @@ export async function PUT(request: NextRequest) {
   if (!put.ok) {
     return NextResponse.json({ error: 'Το Strapi απέρριψε την αλλαγή' }, { status: 502 })
   }
-  return NextResponse.json({ ok: true, proposal: put.json?.data || null })
+
+  /* Η ΕΓΚΡΙΣΗ ΓΕΝΝΑ ΤΗΝ ΟΜΑΔΑ — ΑΛΛΑ ΔΕΝ ΜΙΛΑ ΣΕ ΚΑΝΕΝΑΝ.
+   *
+   * Η αποτυχία της δημιουργίας ΔΕΝ ακυρώνει την έγκριση: η κρίση του ΔΣ
+   * έγινε και γράφτηκε. Επιστρέφεται ΧΩΡΙΣΤΑ, ώστε η οθόνη να δείξει τι
+   * λείπει και να ξαναπατηθεί μόνο το βήμα που έπεσε.
+   *
+   * Email στον προτείνοντα ΔΕΝ στέλνεται εδώ — ούτε για την κρίση (οδηγία
+   * που ήδη περιγράφεται στην κεφαλίδα) ούτε για τη γέννηση της ομάδας
+   * (2/12/2026: «she should get the email but ONLY after I test as it@»).
+   */
+  let group: any = null
+  if (patch.Status === 'approved' && !row?.CreatedGroup?.documentId) {
+    const r = await createGroupFromProposal(documentId, { ...row, ...patch })
+    group = r.ok
+      ? { created: true, reused: r.reused, slug: r.slug, name: r.name,
+          proposalLinked: r.proposalLinked, coordinatorSet: r.coordinatorSet }
+      : { created: false, error: r.error }
+  }
+
+  return NextResponse.json({ ok: true, proposal: put.json?.data || null, group })
+}
+
+/**
+ * ΤΟ ΙΔΙΟ ΒΗΜΑ, ΞΕΧΩΡΙΣΤΑ — για πρόταση που εγκρίθηκε ΠΡΙΝ υπάρξει αυτός ο
+ * κώδικας (η «Ομάδα Βιωσιμότητας», 2/12/2026), και ως επανάληψη όταν η
+ * αυτόματη προσπάθεια πέσει. Χωρίς αυτό, μια μισοτελειωμένη έγκριση
+ * επισκευάζεται μόνο με το χέρι μέσα στο Strapi.
+ */
+export async function POST(request: NextRequest) {
+  const auth = await authorize(true)
+  if ('error' in auth) return auth.error
+  if (!STRAPI_URL || !STRAPI_API_TOKEN) {
+    return NextResponse.json({ error: 'Σφάλμα διαμόρφωσης' }, { status: 500 })
+  }
+
+  let body: any
+  try { body = await request.json() } catch {
+    return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
+  }
+  if (body?.action !== 'create-group') {
+    return NextResponse.json({ error: 'Μη έγκυρη ενέργεια' }, { status: 400 })
+  }
+  const documentId = String(body?.documentId || '').replace(/[^a-z0-9]/gi, '')
+  if (!documentId) return NextResponse.json({ error: 'Λείπει η πρόταση' }, { status: 400 })
+
+  const current = await strapi(`/working-group-proposals/${documentId}?${FIELDS}`)
+  if (!current.ok || !current.json?.data) {
+    return NextResponse.json({ error: 'Η πρόταση δεν βρέθηκε' }, { status: 404 })
+  }
+
+  const r = await createGroupFromProposal(documentId, current.json.data)
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
+  return NextResponse.json({
+    ok: true, slug: r.slug, name: r.name, reused: r.reused,
+    proposalLinked: r.proposalLinked, coordinatorSet: r.coordinatorSet,
+  })
 }

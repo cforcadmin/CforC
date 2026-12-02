@@ -37,6 +37,8 @@ type Proposal = {
   DecidedAt?: string | null
   SubmittedAt?: string | null
   createdAt?: string
+  /** Η ομάδα που γεννήθηκε από την πρόταση — null όσο δεν έχει γεννηθεί */
+  CreatedGroup?: { documentId: string; Name?: string | null; Slug?: string | null } | null
 }
 
 const STATUS_CLS: Record<ProposalStatus, string> = {
@@ -61,6 +63,9 @@ export default function OcWorkingGroupProposals() {
   const [note, setNote] = useState<string | null>(null)
   const [draftNote, setDraftNote] = useState<string>('')
   const [exportOpen, setExportOpen] = useState(false)
+  /* Το αποτέλεσμα της δημιουργίας ζει ΣΤΗ ΓΡΑΜΜΗ, όχι σε μπάνερ στην κορυφή:
+     ένα κουμπί που αποτυγχάνει σιωπηλά είναι χαλασμένο κουμπί. */
+  const [groupMsg, setGroupMsg] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let alive = true
@@ -107,8 +112,56 @@ export default function OcWorkingGroupProposals() {
       if (!res.ok || !j?.ok) { setRows(before); setError(j?.error || 'Αποτυχία'); return }
       setRows(rs => rs.map(r => (r.documentId === id ? { ...r, ...(j.proposal || {}) } : r)))
       setNote(okMsg)
+      /* Η έγκριση προσπαθεί ΚΑΙ να γεννήσει την ομάδα. Αν δεν τα κατάφερε,
+         το λέει εδώ — η έγκριση όμως ΕΓΙΝΕ και δεν ακυρώνεται. */
+      if (j.group) {
+        setGroupMsg(m => ({
+          ...m,
+          [id]: j.group.created
+            ? `Η ομάδα δημιουργήθηκε: ${j.group.name}${j.group.coordinatorSet === false ? ' — χωρίς συντονιστή, το μέλος δεν βρέθηκε' : ''}`
+            : `Η ομάδα ΔΕΝ δημιουργήθηκε — ${j.group.error}`,
+        }))
+        if (j.group.created && j.group.slug) {
+          setRows(rs => rs.map(r => (r.documentId === id
+            ? { ...r, CreatedGroup: { documentId: '—', Name: j.group.name, Slug: j.group.slug } }
+            : r)))
+        }
+      }
     } catch {
       setRows(before); setError('Δεν ολοκληρώθηκε η κλήση')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function createGroup(id: string) {
+    setBusy(id); setError(null); setNote(null)
+    setGroupMsg(m => ({ ...m, [id]: '' }))
+    try {
+      const res = await fetch('/api/oc/working-group-proposals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create-group', documentId: id }),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.ok) {
+        setGroupMsg(m => ({ ...m, [id]: j?.error || `Αποτυχία (HTTP ${res.status})` }))
+        return
+      }
+      setRows(rs => rs.map(r => (r.documentId === id
+        ? { ...r, CreatedGroup: { documentId: '—', Name: j.name, Slug: j.slug } }
+        : r)))
+      const gaps = [
+        j.reused ? 'συνδέθηκε υπάρχουσα ομάδα με το ίδιο όνομα' : null,
+        j.coordinatorSet === false ? 'ΧΩΡΙΣ συντονιστή — το μέλος που πρότεινε δεν βρέθηκε' : null,
+        j.proposalLinked === false ? 'η πρόταση ΔΕΝ συνδέθηκε με την ομάδα' : null,
+      ].filter(Boolean)
+      setGroupMsg(m => ({
+        ...m,
+        [id]: `Η ομάδα «${j.name}» είναι στη λίστα${gaps.length ? ' — προσοχή: ' + gaps.join(' · ') : ''}`,
+      }))
+    } catch {
+      setGroupMsg(m => ({ ...m, [id]: 'Δεν ολοκληρώθηκε η κλήση — τίποτα δεν δημιουργήθηκε' }))
     } finally {
       setBusy(null)
     }
@@ -308,6 +361,44 @@ export default function OcWorkingGroupProposals() {
                             Αποθήκευση σημείωσης
                           </button>
                         </div>
+
+                        {/* Η ΟΜΑΔΑ. Μια εγκεκριμένη πρόταση χωρίς ομάδα είναι
+                            ημιτελής κατάσταση — και φαίνεται ως τέτοια. */}
+                        {r.Status === 'approved' && (
+                          <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                            {r.CreatedGroup ? (
+                              <p className="text-xs text-charcoal dark:text-gray-200">
+                                Ομάδα:{' '}
+                                <span className="font-bold">{r.CreatedGroup.Name || '—'}</span>
+                                {r.CreatedGroup.Slug && (
+                                  <span className="text-gray-500 dark:text-gray-400"> · {r.CreatedGroup.Slug}</span>
+                                )}
+                                {' · '}
+                                <a href="/profile#working-groups" className="text-coral hover:underline">
+                                  στη λίστα ↗
+                                </a>
+                              </p>
+                            ) : (
+                              <>
+                                <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                                  Η πρόταση εγκρίθηκε αλλά ομάδα δεν υπάρχει. Η δημιουργία τη δημοσιεύει
+                                  αμέσως στη λίστα των μελών, με συντονιστή το μέλος που την πρότεινε.
+                                  Email ΔΕΝ στέλνεται σε κανέναν.
+                                </p>
+                                <button type="button" disabled={busy === r.documentId}
+                                  onClick={() => createGroup(r.documentId)}
+                                  className={`${CHIP} bg-coral text-charcoal disabled:opacity-50`}>
+                                  {busy === r.documentId ? 'Δημιουργία…' : 'Δημιουργία ομάδας'}
+                                </button>
+                              </>
+                            )}
+                            {groupMsg[r.documentId] && (
+                              <p className="mt-2 text-xs font-bold text-charcoal dark:text-gray-100">
+                                {groupMsg[r.documentId]}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         <p className="text-xs text-gray-500 dark:text-gray-400">
                           Η απόφαση ΔΕΝ στέλνει αυτόματο email — η απάντηση σε πρόταση ομάδας γράφεται από άνθρωπο.
