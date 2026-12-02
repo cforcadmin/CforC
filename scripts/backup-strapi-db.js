@@ -76,7 +76,43 @@ const COLLECTIONS = [
 
 // ─── Helpers ─────────────────────────────────────────────
 
-function fetchJSON(url) {
+/** Ο logger της main, ώστε οι επαναλήψεις να φαίνονται ΚΑΙ στο backup.log. */
+let LOG = (msg) => console.log(msg);
+
+/**
+ * ΜΙΑ πολιτική επανάληψης για ΟΛΟ το δίκτυο αυτού του script.
+ *
+ * 1/12/2026: ο Mac ξύπνησε αργά, το DNS απάντησε στις 09:03:06, και οι δύο
+ * πρώτες συλλογές πέθαναν μέσα στα επόμενα 63 δευτερόλεπτα — TLS socket
+ * disconnected και ECONNRESET. Από τις 09:04:12 ΟΛΑ δούλευαν. Το κατέβασμα
+ * πολυμέσων επέζησε δεύτερου μπλακάουτ στις 09:32 επειδή ΕΙΧΕ επανάληψη·
+ * οι συλλογές δεν είχαν καμία, οπότε ένα τρεμόπαιγμα 63 δευτερολέπτων
+ * κόστισε 120 μέλη, 69 δράσεις και ~1.500 αρχεία πολυμέσων.
+ *
+ * Δύο διαδρομές δικτύου στο ίδιο αρχείο δεν επιτρέπεται να έχουν άλλη
+ * αντοχή. Το παράθυρο (1+3+8+20s συν ο χρόνος των προσπαθειών) καλύπτει
+ * άνετα το μετρημένο τρεμόπαιγμα.
+ */
+async function withRetry(label, fn) {
+  const delays = [1000, 3000, 8000, 20000];
+  let lastErr;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      // Μόνιμη αποτυχία (404, 403, 401): η επανάληψη δεν αλλάζει τίποτα.
+      if (/HTTP (4\d\d)/.test(err.message)) throw err;
+      if (attempt < delays.length) {
+        LOG(`  retry ${attempt + 1}/${delays.length} ${label}: ${err.message}`);
+        await new Promise((r) => setTimeout(r, delays[attempt]));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+function fetchJSONOnce(url) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('https') ? https : http;
     const req = mod.get(url, {
@@ -102,6 +138,12 @@ function fetchJSON(url) {
   });
 }
 
+/** Ίδια αντοχή με το κατέβασμα αρχείων — δες withRetry. */
+function fetchJSON(url) {
+  const label = url.replace(/^https?:\/\/[^/]+\/api\//, '').slice(0, 70);
+  return withRetry(label, () => fetchJSONOnce(url));
+}
+
 function downloadFileOnce(url, destPath) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('https') ? https : http;
@@ -125,23 +167,8 @@ function downloadFileOnce(url, destPath) {
 }
 
 async function downloadFile(url, destPath) {
-  // Transient Strapi Cloud errors (ECONNRESET, Timeout) are common — retry with backoff.
-  const delays = [1000, 3000, 8000];
-  let lastErr;
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    try {
-      await downloadFileOnce(url, destPath);
-      return;
-    } catch (err) {
-      lastErr = err;
-      // Don't retry permanent failures (404, 403, etc.)
-      if (/HTTP (4\d\d)/.test(err.message)) throw err;
-      if (attempt < delays.length) {
-        await new Promise((r) => setTimeout(r, delays[attempt]));
-      }
-    }
-  }
-  throw lastErr;
+  const label = url.split('/').pop().slice(0, 50);
+  await withRetry(label, () => downloadFileOnce(url, destPath));
 }
 
 /**
@@ -247,12 +274,36 @@ function notifyLocally(title, message) {
 }
 
 /**
+ * Το /_health του Strapi: 204 ΧΩΡΙΣ διακριτικό (επαληθευμένο 2/12/2026,
+ * 204 σε 0,7s). Το /api/* θα γύριζε 403, άρα δεν κάνει για πύλη.
+ */
+function probeHealth(baseUrl) {
+  return new Promise((resolve) => {
+    const mod = baseUrl.startsWith('https') ? https : http;
+    const req = mod.get(`${baseUrl}/_health`, { timeout: 20000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode < 400 ? null : `HTTP ${res.statusCode}`);
+    });
+    req.on('error', (e) => resolve(e.code || e.message));
+    req.on('timeout', () => { req.destroy(); resolve('TIMEOUT'); });
+  });
+}
+
+/**
  * Περίμενε το δίκτυο αντί να τα παρατήσεις αμέσως.
  *
  * Ο Mac στις 10:00 μπορεί να μόλις ξύπνησε και το wifi να μην έχει πιάσει.
  * Την 1/9 όλες οι συλλογές απέτυχαν με ENOTFOUND μέσα σε 91 χιλιοστά του
  * δευτερολέπτου — δηλαδή ούτε καν προσπάθησε δεύτερη φορά. Συνολική
  * αναμονή ~30 λεπτά, που δεν κοστίζει τίποτα όταν όλα πάνε καλά.
+ *
+ * ΤΟ DNS ΔΕΝ ΕΙΝΑΙ ΠΡΟΣΒΑΣΙΜΟΤΗΤΑ. 1/12/2026: η πύλη άνοιξε στις 09:03:06
+ * επειδή απάντησε το lookup — και οι δύο επόμενες συλλογές πέθαναν πριν
+ * καν στηθεί το TLS («Client network socket disconnected before secure TLS
+ * connection was established»). Η πύλη χτίστηκε για το ENOTFOUND της 1/9
+ * και η αστοχία μετακόμισε ένα επίπεδο πιο πάνω, όπου περνούσε ανενόχλητη.
+ * Τώρα ρωτάμε το ΙΔΙΟ πράγμα που θα ρωτήσει και η δουλειά: μια αληθινή
+ * κλήση HTTPS που πρέπει να γυρίσει.
  */
 async function waitForNetwork(host, log) {
   const dns = require('dns').promises;
@@ -264,11 +315,16 @@ async function waitForNetwork(host, log) {
     }
     try {
       await dns.lookup(host);
-      if (wait) log('Network: back — continuing');
-      return true;
     } catch (err) {
       log(`Network: ${host} does not resolve (${err.code || err.message})`);
+      continue;
     }
+    const probeErr = await probeHealth(STRAPI_URL);
+    if (!probeErr) {
+      if (wait) log('Network: /_health answers — continuing');
+      return true;
+    }
+    log(`Network: ${host} resolves but /_health fails (${probeErr})`);
   }
   return false;
 }
@@ -386,6 +442,7 @@ async function main() {
     console.log(line);
     logLines.push(line);
   }
+  LOG = log;   // οι επαναλήψεις του withRetry γράφονται στο ίδιο ημερολόγιο
 
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(mediaDir, { recursive: true });
@@ -634,18 +691,38 @@ async function main() {
   destinations.push('Local: ✅');
   destinations.push(`Google Drive: ${gdriveOk ? '✅' : '⚠️ Not configured or failed'}`);
 
+  // ΜΙΑ ΧΑΜΕΝΗ ΣΥΛΛΟΓΗ ΔΕΝ ΕΙΝΑΙ ΠΡΟΕΙΔΟΠΟΙΗΣΗ.
+  //
+  // 1/12/2026 το γράμμα έλεγε «Completed with Warnings» για ένα αντίγραφο
+  // που δεν είχε ΚΑΘΟΛΟΥ members.json και activities.json: 89 MB αντί για
+  // 338, πέντε αρχεία από επτά, 514 πολυμέσα από 2.034. Έμοιαζε με επιτυχία
+  // με υποσημειώσεις, ενώ το πιο πρόσφατο ΠΛΗΡΕΣ αντίγραφο ήταν δύο μηνών.
+  // Όταν λείπει συλλογή, το λέμε ΑΠΟΤΥΧΙΑ και την ΟΝΟΜΑΖΟΥΜΕ στο θέμα.
+  const missing = Object.entries(manifest.collections)
+    .filter(([, info]) => info.error || !info.entryCount)
+    .map(([name]) => name);
+  const dataLoss = missing.length > 0;
   // Το Google Drive είναι πλέον το ΜΟΝΟ αντίγραφο εκτός αυτού του Mac —
   // άρα η αποτυχία του είναι σφάλμα, όχι υποσημείωση.
   const hasErrors = errors.length > 0 || mediaFailed > 0 || !gdriveOk;
-  const emailSubject = hasErrors
-    ? `⚠️ CforC Backup completed with warnings — ${now.toISOString().slice(0, 10)}`
-    : `✅ CforC Backup successful — ${now.toISOString().slice(0, 10)}`;
+  const stamp = now.toISOString().slice(0, 10);
+  const emailSubject = dataLoss
+    ? `🔴 CforC Backup ΑΠΟΤΥΧΙΑ — ${stamp} · λείπουν: ${missing.join(', ')}`
+    : hasErrors
+      ? `⚠️ CforC Backup completed with warnings — ${stamp}`
+      : `✅ CforC Backup successful — ${stamp}`;
 
   await sendEmail(emailSubject,
     `<div style="font-family:sans-serif;max-width:600px;">
-      <h2 style="color:${hasErrors ? '#d69e2e' : '#38a169'};">
-        ${hasErrors ? 'Backup Completed with Warnings' : 'Backup Successful'}
+      <h2 style="color:${dataLoss ? '#e53e3e' : hasErrors ? '#d69e2e' : '#38a169'};">
+        ${dataLoss ? 'ΑΠΟΤΥΧΙΑ — το αντίγραφο είναι ΕΛΛΙΠΕΣ' : hasErrors ? 'Backup Completed with Warnings' : 'Backup Successful'}
       </h2>
+      ${dataLoss ? `<p style="background:#fff5f5;border-left:4px solid #e53e3e;padding:10px 14px;margin:0 0 16px 0;">
+        <strong>Δεν αποθηκεύτηκε καμία εγγραφή για: ${missing.join(', ')}.</strong><br>
+        Αυτό το αντίγραφο ΔΕΝ είναι πλήρες και δεν αντικαθιστά το προηγούμενο.
+        Ξανατρέξε το χειροκίνητα:<br>
+        <code>node "scripts/backup-strapi-db.js"</code>
+      </p>` : ''}
       <p><strong>Date:</strong> ${now.toISOString()}</p>
       <p><strong>Total entries:</strong> ${totalEntries}</p>
       <p><strong>Media files:</strong> ${mediaSuccess} downloaded, ${mediaFailed} failed</p>
@@ -672,6 +749,10 @@ async function main() {
   ).catch((err) => {
     log(`Failed to send email notification: ${err.message}`);
   });
+
+  // Ελλιπές αντίγραφο = μη μηδενικός κωδικός εξόδου, ώστε να φαίνεται και
+  // στο launchd/cron.log, όχι μόνο σε ένα γράμμα που μπορεί να μη διαβαστεί.
+  if (dataLoss) process.exitCode = 1;
 }
 
 main().catch(async (err) => {
