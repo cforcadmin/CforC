@@ -32,9 +32,12 @@ export interface ManageViewer {
  * τον σύνδεσμο του γράμματος μπαίνει κανονικά. Έτσι το γράμμα δουλεύει τη
  * στιγμή που θα σταλεί, χωρίς δεύτερο deploy.
  *
- * ΓΙΝΕΤΑΙ `true` όταν σταλούν τα γράμματα στους συντονιστές.
+ * ΑΝΟΙΞΕ 3/12/2026, μόλις στάλθηκε το γράμμα έγκρισης στην Κωνσταντίνα
+ * Καραμέρη (DecisionNotifiedAt 2026-12-02T22:56:54Z). Μένει ως σημαία και
+ * όχι ως διαγραμμένος κώδικας: η ίδια ανάγκη επιστρέφει σε κάθε νέα οθόνη
+ * που βγαίνει πριν από το γράμμα που την εξηγεί.
  */
-export const MANAGE_BUTTON_FOR_COORDINATORS = false
+export const MANAGE_BUTTON_FOR_COORDINATORS = true
 
 export function canManageGroup(v: ManageViewer): boolean {
   if (!v.viewerDocId) return false
