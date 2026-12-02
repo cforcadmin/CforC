@@ -7,7 +7,7 @@ import { strapiFetch } from '@/lib/strapiFetch'
 import { sendOcEmailOrWarn, COMMUNITY_FROM } from '@/lib/ocEmails'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import {
-  canManageGroup, detailsPatch, canDecideRequest,
+  canManageGroup, detailsPatch, canDecideRequest, MANAGE_BUTTON_FOR_COORDINATORS,
 } from '@/lib/workingGroupManage'
 import {
   joinAcceptedEmail, joinRejectedEmail, addedToGroupEmail, removedFromGroupEmail,
@@ -80,6 +80,13 @@ export async function GET(request: NextRequest) {
      έρχεται στον browser από τον γενικό proxy ανάγνωσης — που δεν ξέρει
      ποιος κοιτάζει, και δεν πρέπει να μάθει. Εδώ αποφασίζει ο server. */
   if (!slug) {
+    /* ΟΡΑΤΟΤΗΤΑ, ΟΧΙ ΠΡΟΣΒΑΣΗ: όσο το κουμπί δεν έχει ανακοινωθεί, το
+       βλέπει μόνο το it@. Ο συντονιστής που ανοίγει τον σύνδεσμο του
+       γράμματός του μπαίνει κανονικά — η σελίδα και κάθε ενέργειά της
+       κρίνονται χωριστά, παρακάτω. */
+    if (!MANAGE_BUTTON_FOR_COORDINATORS && !me.isIt) {
+      return NextResponse.json({ manageable: [], isIt: false })
+    }
     const r = await strapi(
       '/working-groups?pagination[limit]=200&fields[0]=Slug'
       + '&populate[Coordinator][fields][0]=documentId')
