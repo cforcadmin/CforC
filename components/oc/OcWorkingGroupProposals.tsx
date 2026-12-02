@@ -36,6 +36,8 @@ type Proposal = {
   ArchivedAt?: string | null
   DecidedAt?: string | null
   SubmittedAt?: string | null
+  /** Πότε έφυγε το γράμμα στον προτείνοντα — η σφραγίδα του «μία φορά» */
+  NotifiedAt?: string | null
   createdAt?: string
   /** Η ομάδα που γεννήθηκε από την πρόταση — null όσο δεν έχει γεννηθεί */
   CreatedGroup?: { documentId: string; Name?: string | null; Slug?: string | null } | null
@@ -127,6 +129,16 @@ export default function OcWorkingGroupProposals() {
             : r)))
         }
       }
+      /* Η έγκριση στέλνει ΜΟΝΗ ΤΗΣ το γράμμα. Αν δεν έφυγε, το λέει εδώ και
+         το κουμπί εφεδρείας μένει — χωρίς NotifiedAt δεν σφραγίστηκε. */
+      if (j.notified) {
+        setGroupMsg(m => ({
+          ...m,
+          [`mail-${id}`]: j.notified.sent
+            ? `Το γράμμα έγκρισης στάλθηκε στον/στην προτείνοντα/ουσα`
+            : `ΤΟ ΓΡΑΜΜΑ ΔΕΝ ΣΤΑΛΘΗΚΕ — ${j.notified.error}`,
+        }))
+      }
     } catch {
       setRows(before); setError('Δεν ολοκληρώθηκε η κλήση')
     } finally {
@@ -162,6 +174,33 @@ export default function OcWorkingGroupProposals() {
       }))
     } catch {
       setGroupMsg(m => ({ ...m, [id]: 'Δεν ολοκληρώθηκε η κλήση — τίποτα δεν δημιουργήθηκε' }))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function notifyProposer(id: string) {
+    const key = `mail-${id}`
+    setBusy(id); setError(null); setNote(null)
+    setGroupMsg(m => ({ ...m, [key]: '' }))
+    try {
+      const res = await fetch('/api/oc/working-group-proposals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'notify-proposer', documentId: id }),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.ok) {
+        setGroupMsg(m => ({ ...m, [key]: j?.error || `Αποτυχία (HTTP ${res.status})` }))
+        return
+      }
+      setRows(rs => rs.map(r => (r.documentId === id ? { ...r, NotifiedAt: j.notifiedAt } : r)))
+      setGroupMsg(m => ({
+        ...m,
+        [key]: `Στάλθηκε${j.stamped === false ? ' — ΠΡΟΣΟΧΗ: η σφραγίδα δεν γράφτηκε, μην ξαναπατήσεις' : ''}`,
+      }))
+    } catch {
+      setGroupMsg(m => ({ ...m, [key]: 'Δεν ολοκληρώθηκε η κλήση' }))
     } finally {
       setBusy(null)
     }
@@ -400,8 +439,42 @@ export default function OcWorkingGroupProposals() {
                           </div>
                         )}
 
+                        {/* ΤΟ ΓΡΑΜΜΑ ΠΡΟΣ ΤΟΝ ΠΡΟΤΕΙΝΟΝΤΑ. Η έγκριση φεύγει μόνη
+                            της· η απόρριψη περιμένει άνθρωπο — και τηλέφωνο. */}
+                        {(r.Status === 'approved' || r.Status === 'rejected') && (
+                          <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                            {r.NotifiedAt ? (
+                              <p className="text-xs text-charcoal dark:text-gray-200">
+                                Γράμμα: <span className="font-bold">στάλθηκε</span> {grDate(String(r.NotifiedAt))}
+                                <span className="block text-gray-500 dark:text-gray-400">
+                                  Δεύτερο γράμμα δεν στέλνεται — η σφραγίδα το φράζει.
+                                </span>
+                              </p>
+                            ) : (
+                              <>
+                                <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                                  {r.Status === 'approved'
+                                    ? 'Η έγκριση στέλνει το γράμμα μόνη της. Αν βλέπεις αυτό το κουμπί, δεν έφυγε — ή η πρόταση εγκρίθηκε πριν υπάρξει αυτός ο μηχανισμός.'
+                                    : 'Η απόρριψη ΔΕΝ στέλνει τίποτα μόνη της. Πάρε πρώτα τηλέφωνο, και μετά στείλε το γράμμα.'}
+                                </p>
+                                <button type="button" disabled={busy === r.documentId}
+                                  onClick={() => notifyProposer(r.documentId)}
+                                  className={`${CHIP} ${r.Status === 'approved' ? GHOST : 'bg-coral text-charcoal'} disabled:opacity-50`}>
+                                  {busy === r.documentId ? 'Αποστολή…'
+                                    : r.Status === 'approved' ? 'Αποστολή γράμματος έγκρισης' : 'Αποστολή γράμματος απόρριψης'}
+                                </button>
+                              </>
+                            )}
+                            {groupMsg[`mail-${r.documentId}`] && (
+                              <p className="mt-2 text-xs font-bold text-charcoal dark:text-gray-100">
+                                {groupMsg[`mail-${r.documentId}`]}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
                         <p className="text-xs text-gray-500 dark:text-gray-400">
-                          Η απόφαση ΔΕΝ στέλνει αυτόματο email — η απάντηση σε πρόταση ομάδας γράφεται από άνθρωπο.
+                          Έγκριση: το γράμμα φεύγει αυτόματα. Απόρριψη: φεύγει μόνο με το κουμπί, μετά από τηλέφωνο.
                         </p>
                       </>
                     ) : (

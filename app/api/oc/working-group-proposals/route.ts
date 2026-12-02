@@ -6,8 +6,12 @@ import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { canArchive, statusPatch, PROPOSAL_STATUSES, type ProposalStatus } from '@/lib/workingGroupProposals'
 import { strapiFetch } from '@/lib/strapiFetch'
 import {
-  groupPayloadFromProposal, uniqueSlug, nextSortOrder, blockingReason,
+  groupPayloadFromProposal, uniqueSlug, nextSortOrder, blockingReason, composeDescription,
 } from '@/lib/workingGroupCreation'
+import { groupApprovedEmail, groupRejectedEmail } from '@/lib/workingGroupEmails'
+import { sendOcEmailOrWarn, COMMUNITY_FROM } from '@/lib/ocEmails'
+import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
+import { groupManageUrl } from '@/lib/workingGroupManage'
 
 /**
  * ΠΡΟΤΑΣΕΙΣ ΝΕΩΝ ΟΜΑΔΩΝ ΕΡΓΑΣΙΑΣ — ανάγνωση για όλο το ΔΣ, απόφαση από
@@ -17,8 +21,14 @@ import {
  * τεχνική εκκρεμότητα· εδώ είναι ΚΡΙΣΗ για το αν γεννιέται ομάδα του
  * δικτύου. Το IT μένει μέσα ως δίχτυ ασφαλείας, όχι ως κριτής.
  *
- * ΔΕΝ στέλνεται αυτόματο email στον προτείνοντα όταν αλλάζει η κατάσταση:
- * μια έγκριση ή απόρριψη ομάδας θέλει ανθρώπινα λόγια, όχι πρότυπο.
+ * ΤΟ ΓΡΑΜΜΑ ΣΤΟΝ ΠΡΟΤΕΙΝΟΝΤΑ, ΑΝΑΘΕΩΡΗΜΕΝΟ 3/12/2026. Ως τότε εδώ έγραφε
+ * ότι δεν στέλνεται ΚΑΝΕΝΑ αυτόματο γράμμα, γιατί η κρίση θέλει ανθρώπινα
+ * λόγια. Τα λόγια γράφτηκαν (lib/workingGroupEmails) και η απόφαση χωρίστηκε:
+ *
+ *   ΕΓΚΡΙΣΗ  → φεύγει ΜΟΝΗ ΤΗΣ. Τη στιγμή της έγκρισης η ομάδα είναι ήδη
+ *              ορατή σε όλο το δίκτυο· ο συντονιστής δεν γίνεται να είναι ο
+ *              τελευταίος που το μαθαίνει.
+ *   ΑΠΟΡΡΙΨΗ → ΜΟΝΟ με κουμπί, ώστε να προηγηθεί ένα τηλέφωνο.
  */
 
 const DECIDING_SEATS: OcSeat[] = ['coordinator', 'community', 'it']
@@ -151,6 +161,69 @@ async function createGroupFromProposal(documentId: string, row: any) {
   }
 }
 
+/**
+ * ΤΟ ΓΡΑΜΜΑ ΠΡΟΣ ΤΟΝ ΠΡΟΤΕΙΝΟΝΤΑ — ΜΙΑ ΦΟΡΑ, ΜΙΑ ΔΙΑΔΡΟΜΗ.
+ *
+ * Η ΕΓΚΡΙΣΗ φεύγει ΜΟΝΗ ΤΗΣ: τη στιγμή που εγκρίνεται, η ομάδα είναι ήδη
+ * ορατή σε όλο το δίκτυο με το κείμενο της αίτησης — ο συντονιστής δεν
+ * γίνεται να είναι ο τελευταίος που το μαθαίνει.
+ *
+ * Η ΑΠΟΡΡΙΨΗ ΔΕΝ φεύγει ποτέ μόνη της: θέλει κάποιον να διαλέξει τη στιγμή
+ * και, όπως ζητήθηκε (3/12/2026), να προηγηθεί ένα τηλέφωνο. Αυτόματο
+ * γράμμα απόρριψης είναι ο τρόπος να χάσεις μέλος.
+ *
+ * ΤΟ NotifiedAt ΕΙΝΑΙ Η ΣΦΡΑΓΙΔΑ: γράφεται ΜΟΝΟ αν το γράμμα όντως έφυγε,
+ * και φράζει κάθε δεύτερη αποστολή — από το κουμπί ή από οπουδήποτε.
+ */
+async function notifyProposer(documentId: string, row: any) {
+  if (row?.NotifiedAt) {
+    return { ok: false as const, status: 409, error: `Έχει ήδη ειδοποιηθεί (${row.NotifiedAt})` }
+  }
+  const status = row?.Status
+  if (status !== 'approved' && status !== 'rejected') {
+    return { ok: false as const, status: 409, error: 'Γράμμα στέλνεται μόνο για κριμένη πρόταση' }
+  }
+  const email = String(row?.ProposerEmail || '').trim()
+  if (!email) return { ok: false as const, status: 409, error: 'Η πρόταση δεν έχει email προτείνοντα' }
+
+  const name = String(row?.ProposerName || '')
+  const groupName = String(row?.CreatedGroup?.Name || row?.Title || '')
+
+  let tpl: { subject: string; html: string }
+  if (status === 'approved') {
+    const slug = row?.CreatedGroup?.Slug
+    /* Χωρίς ομάδα δεν υπάρχει σελίδα διαχείρισης — και το γράμμα της
+       έγκρισης είναι ΟΛΟ ένας σύνδεσμος προς αυτήν. */
+    if (!slug) {
+      return { ok: false as const, status: 409,
+        error: 'Δεν υπάρχει ακόμη ομάδα — πάτα πρώτα «Δημιουργία ομάδας»' }
+    }
+    tpl = groupApprovedEmail({
+      proposerName: name,
+      groupName,
+      manageUrl: groupManageUrl(PUBLIC_SITE_URL, String(slug)),
+      description: composeDescription(row),
+    })
+  } else {
+    tpl = groupRejectedEmail({
+      proposerName: name,
+      groupName,
+      groupsUrl: `${PUBLIC_SITE_URL}/profile#working-groups`,
+    })
+  }
+
+  const sent = await sendOcEmailOrWarn(
+    `working-group-proposal ${status}`, email, tpl.subject, tpl.html, { from: COMMUNITY_FROM })
+  if (!sent) {
+    return { ok: false as const, status: 502,
+      error: 'Το γράμμα ΔΕΝ στάλθηκε — τίποτα δεν σφραγίστηκε, ξαναδοκίμασε' }
+  }
+
+  const now = new Date().toISOString()
+  const stamp = await strapi(`/working-group-proposals/${documentId}`, 'PUT', { NotifiedAt: now })
+  return { ok: true as const, notifiedAt: now, to: email, stamped: stamp.ok }
+}
+
 export async function GET() {
   const auth = await authorize(false)
   if ('error' in auth) return auth.error
@@ -230,15 +303,33 @@ export async function PUT(request: NextRequest) {
    * (2/12/2026: «she should get the email but ONLY after I test as it@»).
    */
   let group: any = null
+  let groupSlug: string | null = row?.CreatedGroup?.Slug || null
+  let groupName: string | null = row?.CreatedGroup?.Name || null
   if (patch.Status === 'approved' && !row?.CreatedGroup?.documentId) {
     const r = await createGroupFromProposal(documentId, { ...row, ...patch })
     group = r.ok
       ? { created: true, reused: r.reused, slug: r.slug, name: r.name,
           proposalLinked: r.proposalLinked, coordinatorSet: r.coordinatorSet }
       : { created: false, error: r.error }
+    if (r.ok) { groupSlug = r.slug || null; groupName = r.name || null }
   }
 
-  return NextResponse.json({ ok: true, proposal: put.json?.data || null, group })
+  /* Η ΕΓΚΡΙΣΗ ΕΙΔΟΠΟΙΕΙ ΜΟΝΗ ΤΗΣ (3/12/2026). Η απόρριψη ΟΧΙ: φεύγει με
+     κουμπί, ώστε να προηγηθεί ένα τηλέφωνο. Η αποτυχία της ειδοποίησης δεν
+     ακυρώνει την έγκριση — επιστρέφεται χωριστά και το κουμπί μένει ως
+     εφεδρεία, γιατί χωρίς NotifiedAt δεν σφραγίστηκε τίποτα. */
+  let notified: any = null
+  if (patch.Status === 'approved' && !row?.NotifiedAt && groupSlug) {
+    const n = await notifyProposer(documentId, {
+      ...row, ...patch,
+      CreatedGroup: { Slug: groupSlug, Name: groupName || row?.Title },
+    })
+    notified = n.ok
+      ? { sent: true, to: n.to, stamped: n.stamped }
+      : { sent: false, error: n.error }
+  }
+
+  return NextResponse.json({ ok: true, proposal: put.json?.data || null, group, notified })
 }
 
 /**
@@ -258,7 +349,8 @@ export async function POST(request: NextRequest) {
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
   }
-  if (body?.action !== 'create-group') {
+  const action = String(body?.action || '')
+  if (action !== 'create-group' && action !== 'notify-proposer') {
     return NextResponse.json({ error: 'Μη έγκυρη ενέργεια' }, { status: 400 })
   }
   const documentId = String(body?.documentId || '').replace(/[^a-z0-9]/gi, '')
@@ -267,6 +359,12 @@ export async function POST(request: NextRequest) {
   const current = await strapi(`/working-group-proposals/${documentId}?${FIELDS}`)
   if (!current.ok || !current.json?.data) {
     return NextResponse.json({ error: 'Η πρόταση δεν βρέθηκε' }, { status: 404 })
+  }
+
+  if (action === 'notify-proposer') {
+    const n = await notifyProposer(documentId, current.json.data)
+    if (!n.ok) return NextResponse.json({ error: n.error }, { status: n.status })
+    return NextResponse.json({ ok: true, notifiedAt: n.notifiedAt, to: n.to, stamped: n.stamped })
   }
 
   const r = await createGroupFromProposal(documentId, current.json.data)
