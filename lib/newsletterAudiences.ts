@@ -46,6 +46,37 @@ export const NEWSLETTER_AUDIENCES: NewsletterAudience[] = [
 
 const IDS = new Set<string>(NEWSLETTER_AUDIENCES.map(a => a.id))
 
+/**
+ * ΠΟΙΑ ΤΕΥΧΗ ΑΝΗΚΟΥΝ ΣΤΟ ΑΡΧΕΙΟ ΤΩΝ ΜΕΛΩΝ — η ΑΝΑΓΝΩΣΤΙΚΗ πλευρά.
+ *
+ * Το δίδυμό της είναι η `audienceFor` του lib/newsletterArchive: εκείνη
+ * γράφει την ετικέτα τη στιγμή της αρχειοθέτησης («υπάρχουν μέλη στις
+ * λίστες;» → `members`, αλλιώς `public`). Εδώ τη διαβάζουμε.
+ *
+ * 3/12/2026: η ενότητα Newsletters του προφίλ έδειχνε ΚΑΙ το «Newsletter #9»,
+ * που είχε φύγει μόνο στο εξωτερικό κοινό. Το μέλος έβλεπε στο αρχείο του
+ * γράμμα που δεν έλαβε ποτέ.
+ *
+ * ΤΟ ΚΕΝΟ ΜΕΤΡΑΕΙ ΩΣ ΜΕΛΩΝ, ΟΧΙ ΩΣ ΔΗΜΟΣΙΟ. Τα 12 παλιά τεύχη (PDF στο
+ * Drive, Σεπτέμβριος 2026 και πριν) μπήκαν με το χέρι πριν υπάρξει το πεδίο
+ * και έχουν `Audience: null`. Είναι το ιστορικό του δικτύου και μένει ορατό —
+ * γι' αυτό ο έλεγχος είναι «δεν είναι public», όχι «είναι members».
+ */
+export const isMembersIssue = (n: { Audience?: string | null }): boolean =>
+  n?.Audience !== 'public'
+
+/**
+ * Ο ΙΔΙΟΣ κανόνας ως φίλτρο Strapi, για όποιον μετράει αντί να διαβάζει.
+ *
+ * ΤΟ ΣΚΕΤΟ `$ne` ΔΕΝ ΑΡΚΕΙ: στην SQL το `Audience != 'public'` είναι ψευδές
+ * για NULL, άρα κόβει και τα 12 παλιά τεύχη. Μετρημένο στις 3/12/2026 στα
+ * ζωντανά δεδομένα: σκέτο `$ne=public` → 4 τεύχη, η μορφή από κάτω → 16
+ * (από 17 συνολικά). Αν αλλάξει, το σωστό είναι να προστεθεί το σκέλος του
+ * NULL — όχι να αφαιρεθεί.
+ */
+export const MEMBERS_ISSUE_FILTER =
+  'filters[$or][0][Audience][$ne]=public&filters[$or][1][Audience][$null]=true'
+
 /** Καθαρίζει ό,τι έρχεται από το δίκτυο σε έγκυρες, μοναδικές ομάδες */
 export function normaliseAudiences(input: unknown): NewsletterAudienceId[] {
   if (!Array.isArray(input)) return []

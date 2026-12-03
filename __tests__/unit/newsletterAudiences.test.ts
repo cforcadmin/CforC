@@ -1,5 +1,5 @@
 import { NEWSLETTER_DESKS, OC_EMAIL_DESKS } from '@/components/oc/ocPrefs'
-import { NEWSLETTER_AUDIENCES, normaliseAudiences, validateNewsletter, applySenderTags, unsupportedTags, SEAT_TEST_GROUPS } from '@/lib/newsletterAudiences'
+import { NEWSLETTER_AUDIENCES, normaliseAudiences, validateNewsletter, applySenderTags, unsupportedTags, SEAT_TEST_GROUPS, isMembersIssue, MEMBERS_ISSUE_FILTER } from '@/lib/newsletterAudiences'
 
 /**
  * Το newsletter φεύγει σε ΛΙΣΤΕΣ, ποτέ σε διευθύνσεις που πληκτρολόγησε
@@ -110,5 +110,54 @@ describe('ομάδες δοκιμών ανά έδρα', () => {
   it('καμία ομάδα δεν μοιράζεται id με άλλη — αλλιώς δοκιμή πάει σε ξένη θυρίδα', () => {
     const ids = Object.values(SEAT_TEST_GROUPS)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+/**
+ * ΤΟ ΑΡΧΕΙΟ ΤΟΥ ΜΕΛΟΥΣ ΔΕΝ ΕΙΝΑΙ ΤΟ ΑΡΧΕΙΟ ΟΛΩΝ ΤΩΝ ΤΕΥΧΩΝ.
+ *
+ * 3/12/2026: η ενότητα Newsletters του προφίλ έδειχνε και το «Newsletter #9»,
+ * που είχε φύγει ΜΟΝΟ στο εξωτερικό κοινό — γράμμα που το μέλος δεν έλαβε
+ * ποτέ. Τα δείγματα από κάτω είναι οι τρεις σχήματα που όντως υπάρχουν στα
+ * ζωντανά δεδομένα, μετρημένα την ίδια μέρα: 1 `public`, 4 `members`, 12
+ * `null` (τα παλιά PDF του Drive, πριν υπάρξει το πεδίο).
+ */
+describe('ποια τεύχη βλέπει το μέλος', () => {
+  it('το τεύχος του εξωτερικού κοινού ΔΕΝ μπαίνει', () => {
+    expect(isMembersIssue({ Audience: 'public' })).toBe(false)
+  })
+
+  it('το τεύχος των μελών μπαίνει', () => {
+    expect(isMembersIssue({ Audience: 'members' })).toBe(true)
+  })
+
+  /**
+   * Αν αυτό πέσει, έχουν εξαφανιστεί 12 τεύχη από το αρχείο των μελών —
+   * όλο το ιστορικό 2025–2026. Ο έλεγχος είναι «δεν είναι public», ΠΟΤΕ
+   * «είναι members».
+   */
+  it('το κενό πεδίο των παλιών τευχών μετράει ως ΜΕΛΩΝ', () => {
+    expect(isMembersIssue({ Audience: null })).toBe(true)
+    expect(isMembersIssue({})).toBe(true)
+    expect(isMembersIssue({ Audience: undefined })).toBe(true)
+  })
+
+  it('κρατά τα 16 από 17 του ζωντανού αρχείου', () => {
+    const live = [
+      { Audience: 'public' },                       // Newsletter #9
+      ...Array(4).fill({ Audience: 'members' }),
+      ...Array(12).fill({ Audience: null }),        // παλιά PDF του Drive
+    ]
+    expect(live.filter(isMembersIssue)).toHaveLength(16)
+  })
+
+  /**
+   * Η ΙΔΙΑ παγίδα σε μορφή Strapi: στην SQL το `Audience != 'public'` είναι
+   * ψευδές για NULL. Μετρημένο 3/12/2026: σκέτο `$ne` → 4 τεύχη αντί για 16.
+   */
+  it('το φίλτρο Strapi κρατά ΚΑΙ το σκέλος του NULL', () => {
+    expect(MEMBERS_ISSUE_FILTER).toContain('[Audience][$ne]=public')
+    expect(MEMBERS_ISSUE_FILTER).toContain('[Audience][$null]=true')
+    expect(MEMBERS_ISSUE_FILTER).toContain('$or')
   })
 })

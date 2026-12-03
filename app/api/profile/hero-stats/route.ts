@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { MEMBERS_ISSUE_FILTER } from '@/lib/newsletterAudiences'
 
 /**
  * Οι ζωντανοί δείκτες του hero των μελών — ένα ελαφρύ αίτημα στη σύνδεση.
@@ -38,7 +39,11 @@ export async function GET() {
   const [calls, callsSoon, nl, wg, lib, me] = await Promise.all([
     strapi(`/open-calls?filters[Deadline][$gte]=${today}&pagination[pageSize]=1`),
     strapi(`/open-calls?filters[Deadline][$gte]=${today}&filters[Deadline][$lte]=${soon}&pagination[pageSize]=1`),
-    strapi('/newsletters?sort=Date:desc&fields[0]=Date&pagination[pageSize]=1'),
+    /* Η τελεία «κάτι νέο» δείχνει στην ενότητα Newsletters του προφίλ, που
+       δείχνει ΜΟΝΟ τα τεύχη των μελών. Χωρίς το ίδιο φίλτρο, ένα τεύχος του
+       εξωτερικού κοινού άναβε τελεία για γράμμα που το μέλος δεν βρίσκει
+       πουθενά. */
+    strapi(`/newsletters?${MEMBERS_ISSUE_FILTER}&sort=Date:desc&fields[0]=Date&pagination[pageSize]=1`),
     strapi('/working-groups?sort=updatedAt:desc&fields[0]=updatedAt&pagination[pageSize]=1'),
     strapi(`/library-items?filters[State][$eq]=published&filters[createdAt][$gte]=${monthAgo}&pagination[pageSize]=1`),
     strapi(`/members/${decoded.memberId}?fields[0]=IsLibrarian`),

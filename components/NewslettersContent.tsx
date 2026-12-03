@@ -8,6 +8,7 @@ import LoadingIndicator from '@/components/LoadingIndicator'
 import ViewToggle from '@/components/shared/ViewToggle'
 import LocalizedText from '@/components/LocalizedText'
 import { useNavMode } from '@/components/nav/useNavMode'
+import { isMembersIssue } from '@/lib/newsletterAudiences'
 
 function newsletterImageUrl(newsletter: Newsletter): string | null {
   if (!newsletter.Image) return null
@@ -36,7 +37,15 @@ export default function NewslettersContent() {
       try {
         setLoading(true)
         const response: StrapiResponse<Newsletter[]> = await getNewsletters()
-        setNewsletters(response.data)
+        /**
+         * ΑΥΤΗ Η ΟΘΟΝΗ ΕΙΝΑΙ ΤΟ ΑΡΧΕΙΟ ΤΟΥ ΜΕΛΟΥΣ, ΟΧΙ ΟΛΩΝ ΤΩΝ ΤΕΥΧΩΝ.
+         *
+         * Το φιλτράρισμα γίνεται ΕΔΩ και όχι στην `getNewsletters`: εκείνη
+         * είναι γενική ανάγνωση, και η `getNewsletterBySlug` πρέπει να
+         * συνεχίσει να βρίσκει ΚΑΙ τα δημόσια τεύχη — ο σύνδεσμος «δες το
+         * στον browser» μέσα στο γράμμα του εξωτερικού κοινού οδηγεί εκεί.
+         */
+        setNewsletters(response.data.filter(isMembersIssue))
       } catch (err) {
         setError('Δεν ήταν δυνατή η φόρτωση των newsletters')
         console.error('Error fetching newsletters:', err)
