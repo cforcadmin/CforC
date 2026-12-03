@@ -5,7 +5,7 @@ import { cookies } from 'next/headers'
 import { verifyToken, generateRenewalClaimToken } from '@/lib/auth'
 import { resolveOcAccess, getSeatHolder, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
-import { sendOcEmail, subscriptionReminderEmailHtml, renewalClaimUrl, FINANCE_FROM, FINANCE_EMAIL, COMMUNITY_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
+import { sendOcEmail, subscriptionReminderEmailHtml, renewalClaimUrl, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 import { strapiFetch } from '@/lib/strapiFetch'
 import { owedSubscriptionYears, SUBSCRIPTION_FEE } from '@/lib/subscriptionOwed'
 
@@ -18,9 +18,9 @@ import { owedSubscriptionYears, SUBSCRIPTION_FEE } from '@/lib/subscriptionOwed'
  * Επιτρέπεται ΜΟΝΟ σε ενεργό ρόλο Financer ή Community. Αποστολέας
  * finance@ με υπογραφή του/της τρέχοντος Financer (θέμα πληρωμών).
  *
- * Κοινοποίηση σε community@, hello@ και finance@. ΠΡΟΣΟΧΗ στον όγκο: το
+ * Κοινοποίηση σε hello@ και finance@. ΠΡΟΣΟΧΗ στον όγκο: το
  * «Σε όλους» στέλνει μία κλήση ανά μέλος, άρα μια παρτίδα 55 μελών αφήνει
- * 55 αντίγραφα σε κάθε ένα από τα τρία γραμματοκιβώτια.
+ * 55 αντίγραφα σε κάθε ένα από τα δύο γραμματοκιβώτια.
  */
 
 const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       from: FINANCE_FROM,
       replyTo: FINANCE_EMAIL,
       // Η Διαχείριση διαβάζει στο hello@ — το admin@ είναι μόνο για το IT
-      cc: [COMMUNITY_EMAIL, ADMIN_EMAIL, FINANCE_EMAIL],
+      cc: [ADMIN_EMAIL, FINANCE_EMAIL],
     })
     if (!sent) return NextResponse.json({ error: 'Αποτυχία αποστολής email' }, { status: 502 })
 
