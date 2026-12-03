@@ -98,6 +98,31 @@ export function newsletterSlugFor(subject: string): string {
 export const audienceFor = (groups: unknown): 'members' | 'public' =>
   Array.isArray(groups) && groups.includes('paid') ? 'members' : 'public'
 
+/**
+ * ΠΟΙΑ ΜΑΖΙΚΗ ΑΠΟΣΤΟΛΗ ΕΙΝΑΙ «ΤΕΥΧΟΣ» — ΚΑΙ ΠΟΙΑ ΑΠΛΩΣ ΤΑΞΙΔΕΥΕΙ ΜΑΖΙ ΤΗΣ.
+ *
+ * Η Επικοινωνία και η Διαχείριση στέλνουν από την ΙΔΙΑ διαδρομή, με το ίδιο
+ * `Kind: 'newsletter'` — βλ. το σχόλιο στο lib/newsletterAudiences. Η οθόνη
+ * όμως τα λέει αλλιώς: `bulkLabel()` → η Επικοινωνία στέλνει «Newsletter»,
+ * η Διαχείριση «Bulk email». Το αρχείο μέχρι σήμερα δεν ρωτούσε ποτέ ποιο
+ * από τα δύο ήταν, και αρχειοθετούσε και τα δύο.
+ *
+ * 3/12/2026: στην ενότητα Newsletters του προφίλ κάθονταν δύο υπενθυμίσεις
+ * της Διαχείρισης — «Υπενθύμιση-Επόμενες Δράσεις-Φόρμες Συμμετοχής» και η
+ * ΟΡΘΗ ΕΠΑΝΑΛΗΨΗ της — ως «τεύχη». Το ίδιο αυτό αρχείο το είχε προβλέψει
+ * γραπτώς στις 20/10 («η πρόσκληση ΔΕΝ είναι τεύχος»), αλλά ο έλεγχος δεν
+ * γράφτηκε ποτέ.
+ *
+ * ΤΟ ΜΕΤΡΗΜΕΝΟ: στις 7 μαζικές αποστολές που υπάρχουν, ο διαχωρισμός είναι
+ * καθαρός. Και τα 4 `comms` κουβαλούν μπλοκ `browserView` — θέλουν σελίδα.
+ * Κανένα από τα 3 `admin` δεν το κουβαλά — δεν τη χρειάστηκε ποτέ.
+ */
+export const NON_ISSUE_DESKS: readonly string[] = ['admin']
+
+/** Αξίζει αυτή η αποστολή σελίδα στο αρχείο τευχών; */
+export const isIssueCampaign = (c: { Desk?: string | null }): boolean =>
+  !NON_ISSUE_DESKS.includes(String(c?.Desk || '').trim())
+
 /** Το εξώφυλλο: η πρώτη εικόνα του ίδιου του τεύχους, αν έχει αναγνωριστικό */
 export function coverIdFor(blocks: unknown): number | null {
   if (!Array.isArray(blocks)) return null
@@ -141,6 +166,8 @@ export interface ArchiveResult {
   ok: boolean
   /** true όταν το τεύχος ήταν ΗΔΗ στο αρχείο — δεν γράφτηκε δεύτερο */
   existed?: boolean
+  /** true όταν η αποστολή ΔΕΝ είναι τεύχος (Bulk email της Διαχείρισης) */
+  skipped?: boolean
   slug?: string
   documentId?: string
   error?: string
@@ -204,6 +231,17 @@ export async function archiveCampaign(
     slug?: string
   } = {},
 ): Promise<ArchiveResult> {
+  /**
+   * Η ΠΥΛΗ ΜΠΑΙΝΕΙ ΕΔΩ, ΟΧΙ ΣΤΟΥΣ ΚΑΛΟΥΝΤΕΣ. Δύο διαδρομές οδηγούν στο
+   * αρχείο (η «γράψε τώρα» της αποστολής και η συμφιλίωση του cron)· ένας
+   * έλεγχος σε κάθε μία θα ήταν δύο ευκαιρίες να ξεχαστεί η μία.
+   *
+   * `ok: true` επίτηδες: δεν συνέβη τίποτα κακό — η αποστολή απλώς δεν ήταν
+   * τεύχος. Ένα `ok: false` θα εμφανιζόταν στην οθόνη ως «ΤΟ ΑΡΧΕΙΟ ΔΕΝ
+   * ΓΡΑΦΤΗΚΕ» σε κάθε Bulk email της Διαχείρισης.
+   */
+  if (!isIssueCampaign(c)) return { ok: true, skipped: true }
+
   const title = String(c?.Subject || '').trim() || 'Τεύχος'
   const date = sentDateOf(c)
 
@@ -250,6 +288,8 @@ export interface ReconcileReport {
   created: string[]
   /** Τεύχη που βρέθηκαν σταλμένα στον Sender ενώ εδώ έγραφαν «σε αναμονή» */
   promoted: string[]
+  /** Μαζικές αποστολές που ΔΕΝ είναι τεύχη (Bulk email της Διαχείρισης) */
+  skipped: string[]
   failed: { subject: string; error: string }[]
 }
 
@@ -291,7 +331,7 @@ export interface ReconcileReport {
 const AUTO_ARCHIVE_FROM = '2026-10-20'
 
 export async function reconcileNewsletterArchives(limit = 10): Promise<ReconcileReport> {
-  const out: ReconcileReport = { checked: 0, created: [], promoted: [], failed: [] }
+  const out: ReconcileReport = { checked: 0, created: [], promoted: [], skipped: [], failed: [] }
   const window45 = new Date(Date.now() - 45 * 86400_000).toISOString()
   const since = window45 > AUTO_ARCHIVE_FROM ? window45 : `${AUTO_ARCHIVE_FROM}T00:00:00.000Z`
 
@@ -333,6 +373,14 @@ export async function reconcileNewsletterArchives(limit = 10): Promise<Reconcile
       out.promoted.push(subject)
       c.CompletedAt = completed
     }
+
+    /**
+     * Το Bulk email της Διαχείρισης δεν είναι τεύχος — αλλά η προαγωγή από
+     * «σε αναμονή» σε «στάλθηκε» ΑΠΟ ΠΑΝΩ το αφορά κανονικά: είναι υγιεινή
+     * της καμπάνιας, όχι αρχειοθέτηση. Γι' αυτό η πύλη μπαίνει ΕΔΩ και όχι
+     * στην κορυφή του βρόχου.
+     */
+    if (!isIssueCampaign(c)) { out.skipped.push(subject); continue }
 
     out.checked += 1
     const r = await archiveCampaign(c, { known: entries })

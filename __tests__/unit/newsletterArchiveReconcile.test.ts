@@ -73,6 +73,35 @@ describe('reconcileNewsletterArchives', () => {
     expect(r.failed).toHaveLength(0)
   })
 
+  /**
+   * ΤΟ BULK EMAIL ΤΗΣ ΔΙΑΧΕΙΡΙΣΗΣ ΠΕΡΝΑΕΙ ΑΠΟ ΕΔΩ ΚΑΙ ΔΕΝ ΑΓΓΙΖΕΤΑΙ.
+   *
+   * 3/12/2026: δύο υπενθυμίσεις του hello@ κάθονταν στην ενότητα Newsletters
+   * του προφίλ ως «τεύχη». Ίδια διαδρομή, ίδιο `Kind` — άλλο γραφείο.
+   */
+  it('η υπενθύμιση της Διαχείρισης δεν μπαίνει στο αρχείο', async () => {
+    const seen = stub({ campaigns: [sentCampaign({ Desk: 'admin', Subject: 'Υπενθύμιση-Επόμενες Δράσεις' })] })
+    const r = await reconcileNewsletterArchives()
+    expect(seen.archived).toHaveLength(0)
+    expect(r.skipped).toEqual(['Υπενθύμιση-Επόμενες Δράσεις'])
+    expect(r.failed).toHaveLength(0)
+    /* ΟΧΙ ως «γράφτηκε»: το ημερολόγιο του cron θα έλεγε «1 τεύχος στο
+       αρχείο» για κάτι που δεν γράφτηκε ποτέ. */
+    expect(r.created).toHaveLength(0)
+    expect(r.checked).toBe(0)
+  })
+
+  it('το τεύχος της Επικοινωνίας δίπλα του μπαίνει κανονικά', async () => {
+    const seen = stub({ campaigns: [
+      sentCampaign({ Desk: 'admin', Subject: 'Υπενθύμιση' }),
+      sentCampaign({ documentId: 'camp2', Desk: 'comms', Subject: 'Τα νέα του Δικτύου' }),
+    ] })
+    const r = await reconcileNewsletterArchives()
+    expect(seen.archived.map((a: any) => a.Title)).toEqual(['Τα νέα του Δικτύου'])
+    expect(r.skipped).toEqual(['Υπενθύμιση'])
+    expect(r.created).toHaveLength(1)
+  })
+
   it('δεν ξαναγράφει τεύχος που υπάρχει ήδη — η εκτέλεση είναι επαναλήψιμη', async () => {
     const seen = stub({
       campaigns: [sentCampaign()],

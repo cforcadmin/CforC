@@ -21,7 +21,7 @@ import {
 import { sendOcEmailResult } from '@/lib/ocEmails'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import {
-  archiveCampaign, recentArchiveEntries, resolveArchiveSlug, newsletterSlugFor,
+  archiveCampaign, recentArchiveEntries, resolveArchiveSlug, newsletterSlugFor, isIssueCampaign,
 } from '@/lib/newsletterArchive'
 import { strapiFetch } from '@/lib/strapiFetch'
 
@@ -941,6 +941,23 @@ export async function POST(request: NextRequest) {
       const v = validateNewsletter({ subject, blocks: visibleBlocks(blocks), audiences })
       if (!v.ok) return NextResponse.json({ error: v.errors.join(' · '), errors: v.errors }, { status: 400 })
 
+      /**
+       * «ΔΕΣ ΤΟ ΣΤΟΝ BROWSER» ΧΩΡΙΣ ΣΕΛΙΔΑ ΕΙΝΑΙ ΝΕΚΡΟΣ ΣΥΝΔΕΣΜΟΣ.
+       *
+       * Το μπλοκ `browserView` δείχνει στο αρχείο τευχών. Το Bulk email της
+       * Διαχείρισης δεν μπαίνει πια εκεί, άρα ο σύνδεσμος θα οδηγούσε σε 404
+       * σε κάθε γραμματοκιβώτιο. Κόβεται ΠΡΙΝ φύγει το γράμμα, όχι με
+       * προειδοποίηση μετά — τότε θα ήταν ήδη αργά.
+       *
+       * Κανένα από τα 3 υπάρχοντα Bulk email δεν το χρησιμοποιεί (μετρημένο
+       * 3/12/2026), οπότε αυτό δεν αλλάζει τίποτα σε ό,τι ήδη στάλθηκε.
+       */
+      if (!isIssueCampaign({ Desk: desk }) && visibleBlocks(blocks).some(b => b?.type === 'browserView')) {
+        return NextResponse.json({
+          error: 'Το μπλοκ «Δες το στον browser» δείχνει στο αρχείο τευχών, όπου το Bulk email της Διαχείρισης δεν μπαίνει. Αφαίρεσέ το για να σταλεί.',
+        }, { status: 400 })
+      }
+
       const signer = await signerFor(auth.activeSeat)
       const tpl = campaignEmailHtml({
         subject, preheader: String(body?.preheader || ''), blocks, signer,
@@ -1031,6 +1048,10 @@ export async function POST(request: NextRequest) {
       let archived = false
       let archiveError: string | null = null
       if (when) {
+        archiveError = null
+      } else if (!isIssueCampaign(record)) {
+        /* Bulk email της Διαχείρισης: δεν είναι τεύχος, δεν παίρνει σελίδα.
+           Ούτε σφάλμα όμως — τίποτα δεν πήγε στραβά. */
         archiveError = null
       } else {
         const res = await archiveCampaign(record, { known: archiveEntries ?? undefined, slug })
