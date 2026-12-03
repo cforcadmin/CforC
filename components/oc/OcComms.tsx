@@ -53,6 +53,26 @@ const DOCS = [
   { label: 'Sender (αποστολές)', href: 'https://app.sender.net' },
 ]
 
+const BRANDING = [
+  { label: 'Branding Guidelines Δικτύου', href: 'https://drive.google.com/drive/folders/19QAvKcbpLM_c0gWewzaGovHi-s0LHkLd?usp=drive_link' },
+  { label: 'Branding Guidelines Σ.Η.μα', href: 'https://drive.google.com/drive/folders/1l6x4WrboTLuivOaha8ObRPnHvmLPkscP?usp=drive_link' },
+  { label: 'Φάκελος Επικοινωνίας Δικτύου', href: 'https://drive.google.com/drive/folders/1X1ka1oGuQjDRrgIz1AllQHg4iy_64tQ1?usp=drive_link' },
+]
+
+/** Μία στήλη συνδέσμων — ίδια μορφή και για τις δύο. */
+function DocLinks({ items }: { items: { label: string; href: string }[] }) {
+  return (
+    <ul className="space-y-2">
+      {items.map(d => (
+        <li key={d.href}>
+          <a href={d.href} target="_blank" rel="noopener noreferrer"
+            className="text-base text-coral dark:text-coral-light hover:underline">{d.label} ↗</a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const grLong = (d: string) => new Date(d).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })
 const num = (n: number) => n.toLocaleString('el-GR')
 
@@ -338,14 +358,16 @@ export default function OcComms() {
 
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
         <h2 className="text-xl font-bold text-charcoal dark:text-gray-100 mb-4">Έγγραφα εργασίας</h2>
-        <ul className="space-y-2">
-          {DOCS.map(d => (
-            <li key={d.href}>
-              <a href={d.href} target="_blank" rel="noopener noreferrer"
-                className="text-base text-coral dark:text-coral-light hover:underline">{d.label} ↗</a>
-            </li>
-          ))}
-        </ul>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+          <div>
+            <h3 className="font-bold text-charcoal dark:text-gray-100 mb-3">Κείμενα και αποστολές</h3>
+            <DocLinks items={DOCS} />
+          </div>
+          <div>
+            <h3 className="font-bold text-charcoal dark:text-gray-100 mb-3">Branding guidelines και φάκελοι</h3>
+            <DocLinks items={BRANDING} />
+          </div>
+        </div>
       </div>
     </div>
   )
