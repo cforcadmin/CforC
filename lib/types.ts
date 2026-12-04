@@ -95,6 +95,21 @@ export interface Newsletter extends StrapiData<Newsletter> {
   publishedAt: string;
 }
 
+/**
+ * Τεύχος ΑΛΛΟΥ δικτύου — σκέτος σύνδεσμος, χωρίς Html/Slug/Audience.
+ * Ζει σε ΔΙΚΗ ΤΟΥ συλλογή: βλ. lib/externalNewsletters.
+ */
+export interface ExternalNewsletter extends StrapiData<ExternalNewsletter> {
+  Network: 'cae' | 'encc' | 'alf' | 'ban' | 'reset';
+  Title: string;
+  Date: string;
+  Url: string;
+  Image?: StrapiMediaObject | StrapiMediaArray;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string;
+}
+
 // Partner component (used in Project)
 export interface Partner {
   id: number;

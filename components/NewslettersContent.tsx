@@ -2,15 +2,27 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
-import { getNewsletters } from '@/lib/strapi'
-import type { StrapiResponse, Newsletter } from '@/lib/types'
+import { getNewsletters, getExternalNewsletters } from '@/lib/strapi'
+import type { StrapiResponse, Newsletter, ExternalNewsletter, StrapiMediaObject, StrapiMediaArray } from '@/lib/types'
 import LoadingIndicator from '@/components/LoadingIndicator'
 import ViewToggle from '@/components/shared/ViewToggle'
 import LocalizedText from '@/components/LocalizedText'
 import { useNavMode } from '@/components/nav/useNavMode'
 import { isMembersIssue } from '@/lib/newsletterAudiences'
+import { NETWORKS } from '@/lib/externalNewsletters'
 
-function newsletterImageUrl(newsletter: Newsletter): string | null {
+/** Κάρτα αρχείου — δικό μας τεύχος ή ξένος σύνδεσμος, ίδια μορφή. */
+interface ArchiveItem {
+  key: string
+  Title: string
+  Date: string
+  imageUrl: string | null
+  href: string
+  external: boolean
+  Network?: string
+}
+
+function newsletterImageUrl(newsletter: { Image?: StrapiMediaObject | StrapiMediaArray }): string | null {
   if (!newsletter.Image) return null
   if (Array.isArray(newsletter.Image) && newsletter.Image.length > 0) {
     const url = newsletter.Image[0].url
@@ -29,14 +41,20 @@ export default function NewslettersContent() {
   const [newsletters, setNewsletters] = useState<Newsletter[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [external, setExternal] = useState<ExternalNewsletter[]>([])
+  /** Η ανάγνωση των ξένων τευχών ΑΠΕΤΥΧΕ — άλλο πράγμα από «δεν υπάρχουν» */
+  const [externalFailed, setExternalFailed] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [activeYear, setActiveYear] = useState<string>('all')
+  /** 'cforc' = το αρχείο ΜΑΣ — πάντα η αρχική καρτέλα */
+  const [activeNetwork, setActiveNetwork] = useState<string>('cforc')
 
   useEffect(() => {
     async function fetchNewsletters() {
       try {
         setLoading(true)
-        const response: StrapiResponse<Newsletter[]> = await getNewsletters()
+        const [response, ext]: [StrapiResponse<Newsletter[]>, any] =
+          await Promise.all([getNewsletters(), getExternalNewsletters()])
         /**
          * ΑΥΤΗ Η ΟΘΟΝΗ ΕΙΝΑΙ ΤΟ ΑΡΧΕΙΟ ΤΟΥ ΜΕΛΟΥΣ, ΟΧΙ ΟΛΩΝ ΤΩΝ ΤΕΥΧΩΝ.
          *
@@ -46,6 +64,13 @@ export default function NewslettersContent() {
          * στον browser» μέσα στο γράμμα του εξωτερικού κοινού οδηγεί εκεί.
          */
         setNewsletters(response.data.filter(isMembersIssue))
+        /**
+         * ΤΑ ΞΕΝΑ ΤΕΥΧΗ ΔΕΝ ΠΕΡΝΟΥΝ ΑΠΟ ΤΟ `isMembersIssue`: δεν έχουν
+         * `Audience` και δεν είναι δικά μας γράμματα. Ζουν σε δική τους
+         * συλλογή και σε δικές τους καρτέλες.
+         */
+        setExternal(Array.isArray(ext?.data) ? ext.data : [])
+        setExternalFailed(Boolean(ext?.readFailed))
       } catch (err) {
         setError('Δεν ήταν δυνατή η φόρτωση των newsletters')
         console.error('Error fetching newsletters:', err)
@@ -56,18 +81,6 @@ export default function NewslettersContent() {
 
     fetchNewsletters()
   }, [])
-
-  const years = useMemo(() => {
-    const set = new Set<number>()
-    newsletters.forEach(n => { if (n.Date) set.add(new Date(n.Date).getFullYear()) })
-    return Array.from(set).sort((a, b) => b - a)
-  }, [newsletters])
-
-  // Στο classic το activeYear μένει πάντα 'all' (δεν υπάρχει UI αλλαγής),
-  // οπότε filtered === newsletters εκεί — η συμπεριφορά δεν αλλάζει
-  const filtered = activeYear === 'all'
-    ? newsletters
-    : newsletters.filter(n => n.Date && String(new Date(n.Date).getFullYear()) === activeYear)
 
   const tabCls = (selected: boolean) =>
     `inline-flex items-center gap-1.5 min-h-11 px-4 text-xs font-bold tracking-widest whitespace-nowrap border-b-2 transition-colors duration-200 ${
@@ -85,16 +98,66 @@ export default function NewslettersContent() {
     ? { href: `/newsletters/${n.Slug}`, external: false }
     : { href: n.DriveLink || '#', external: true }
 
+  /**
+   * ΚΟΙΝΗ ΜΟΡΦΗ ΓΙΑ ΤΙΣ ΙΔΙΕΣ ΚΑΡΤΕΣ.
+   *
+   * Η κάρτα δεν ξαναγράφεται για τα ξένα τεύχη: οι δύο πηγές γίνονται
+   * το ΙΔΙΟ σχήμα και το gridView/listView μένει ένα.
+   */
+  const cforcItems: ArchiveItem[] = useMemo(() => newsletters.map(n => {
+    const l = linkOf(n)
+    return { key: `n-${n.id}`, Title: n.Title, Date: n.Date,
+      imageUrl: newsletterImageUrl(n), href: l.href, external: l.external }
+  }), [newsletters])
+
+  const externalItems: ArchiveItem[] = useMemo(() => external.map(x => ({
+    key: `x-${x.id}`, Title: x.Title, Date: x.Date,
+    imageUrl: newsletterImageUrl(x), href: x.Url, external: true, Network: x.Network,
+  })), [external])
+
+  const pool = activeNetwork === 'cforc'
+    ? cforcItems
+    : externalItems.filter(i => i.Network === activeNetwork)
+
+  /** Τα έτη είναι της ΕΝΕΡΓΗΣ καρτέλας, ώστε να μην υπάρχουν κενά έτη */
+  const years = useMemo(() => {
+    const set = new Set<number>()
+    pool.forEach(n => { if (n.Date) set.add(new Date(n.Date).getFullYear()) })
+    return Array.from(set).sort((a, b) => b - a)
+  }, [pool])
+
+  /**
+   * Αλλάζοντας δίκτυο, ένα έτος που δεν υπάρχει εκεί θα έδειχνε άδεια
+   * οθόνη με επιλεγμένο φίλτρο — μοιάζει με χαλασμένη σελίδα. Τα άλλα
+   * δίκτυα έχουν προς το παρόν μόνο 2026.
+   */
+  useEffect(() => {
+    if (activeYear !== 'all' && !years.includes(Number(activeYear))) setActiveYear('all')
+  }, [activeNetwork, years, activeYear])
+
+  /**
+   * ΤΟ ΑΔΕΙΟ ΚΑΙ ΤΟ ΧΑΛΑΣΜΕΝΟ ΔΕΝ ΓΡΑΦΟΝΤΑΙ ΙΔΙΑ.
+   * Σε καρτέλα δικτύου όπου η ανάγνωση απέτυχε, το «δεν υπάρχουν τεύχη»
+   * θα ήταν ψέμα: χρεώνει στο δίκτυο κενό που είναι δικό μας σφάλμα.
+   */
+  const emptyMessage = (activeNetwork !== 'cforc' && externalFailed)
+    ? 'Δεν ήταν δυνατή η ανάγνωση των τευχών αυτού του δικτύου'
+    : 'Δεν υπάρχουν διαθέσιμα newsletters ακόμα'
+
+  const filtered = activeYear === 'all'
+    ? pool
+    : pool.filter(n => n.Date && String(new Date(n.Date).getFullYear()) === activeYear)
+
   const gridView = (
     <div className="grid md:grid-cols-3 gap-10">
       {filtered.map((newsletter) => {
-        const imageUrl = newsletterImageUrl(newsletter)
+        const imageUrl = newsletter.imageUrl
 
-        const link = linkOf(newsletter)
+        const link = { href: newsletter.href, external: newsletter.external }
 
         return (
           <a
-            key={newsletter.id}
+            key={newsletter.key}
             href={link.href}
             {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             className={cool
@@ -152,13 +215,13 @@ export default function NewslettersContent() {
   const listView = (
     <div className="flex flex-col gap-3">
       {filtered.map((newsletter) => {
-        const imageUrl = newsletterImageUrl(newsletter)
+        const imageUrl = newsletter.imageUrl
 
-        const link = linkOf(newsletter)
+        const link = { href: newsletter.href, external: newsletter.external }
 
         return (
           <a
-            key={newsletter.id}
+            key={newsletter.key}
             href={link.href}
             {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             className={cool
@@ -191,6 +254,31 @@ export default function NewslettersContent() {
     </div>
   )
 
+  const netTabCls = (selected: boolean) =>
+    `inline-flex items-center min-h-9 px-3 rounded-full text-xs font-bold tracking-wide transition-colors ${
+      selected
+        ? 'bg-coral text-white'
+        : 'bg-gray-100 dark:bg-gray-700 text-charcoal dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
+    }`
+
+  /** Η σειρά των καρτελών μένει ΞΕΧΩΡΙΣΤΑ από το περιεχόμενο:
+   *  κρυμμένη όταν μια καρτέλα είναι άδεια, δεν θα υπήρχε τρόπος επιστροφής. */
+  const netTabs = (
+    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Δίκτυο">
+      <button type="button" role="tab" aria-selected={activeNetwork === 'cforc'}
+        onClick={() => setActiveNetwork('cforc')} className={netTabCls(activeNetwork === 'cforc')}>
+        CforC
+      </button>
+      {NETWORKS.map(n => (
+        <button key={n.id} type="button" role="tab" aria-selected={activeNetwork === n.id}
+          title={n.name} aria-label={n.name} onClick={() => setActiveNetwork(n.id)}
+          className={`notranslate ${netTabCls(activeNetwork === n.id)}`}>
+          {n.label}
+        </button>
+      ))}
+    </div>
+  )
+
   if (cool) {
     return (
       <div className="pt-20">
@@ -210,7 +298,7 @@ export default function NewslettersContent() {
               </p>
             </div>
             <div style={{ backgroundColor: 'rgba(10, 14, 24, .45)', backdropFilter: 'blur(16px) saturate(170%)', WebkitBackdropFilter: 'blur(16px) saturate(170%)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)' }}>
-              <div className="flex overflow-x-auto" style={{ scrollbarWidth: 'none' }} role="tablist" aria-label="Έτος τεύχους">
+              <div className="flex overflow-x-auto" style={{ scrollbarWidth: 'none' }} role="tablist" aria-label="Έτος και δίκτυο">
                 <button type="button" role="tab" aria-selected={activeYear === 'all'} onClick={() => setActiveYear('all')} className={tabCls(activeYear === 'all')}>
                   <LocalizedText text="Όλα" engText="All" />
                 </button>
@@ -226,6 +314,25 @@ export default function NewslettersContent() {
                     {year}
                   </button>
                 ))}
+                <span aria-hidden="true" className="self-center px-2 text-white/30 select-none">|</span>
+                <button type="button" role="tab" aria-selected={activeNetwork === 'cforc'}
+                  onClick={() => setActiveNetwork('cforc')} className={tabCls(activeNetwork === 'cforc')}>
+                  CforC
+                </button>
+                {NETWORKS.map(n => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeNetwork === n.id}
+                    title={n.name}
+                    aria-label={n.name}
+                    onClick={() => setActiveNetwork(n.id)}
+                    className={`notranslate ${tabCls(activeNetwork === n.id)}`}
+                  >
+                    {n.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -239,8 +346,11 @@ export default function NewslettersContent() {
                 <p className="text-center text-orange-600 dark:text-orange-400 font-medium">{error}</p>
               )}
               {!loading && !error && filtered.length === 0 && (
-                <p className="text-center text-gray-600 dark:text-gray-300 font-medium">
-                  Δεν υπάρχουν διαθέσιμα newsletters ακόμα
+                <p className={`text-center font-medium ${
+                  activeNetwork !== 'cforc' && externalFailed
+                    ? 'text-orange-600 dark:text-orange-400'
+                    : 'text-gray-600 dark:text-gray-300'}`}>
+                  {emptyMessage}
                 </p>
               )}
               {!loading && !error && filtered.length > 0 && (
@@ -269,23 +379,25 @@ export default function NewslettersContent() {
           </div>
         )}
 
-        {!loading && !error && newsletters.length === 0 && (
+        {!loading && !error && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            {netTabs}
+            <ViewToggle view={viewMode} onViewChange={setViewMode} />
+          </div>
+        )}
+
+        {!loading && !error && filtered.length === 0 && (
           <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg p-6 text-center">
-            <p className="text-gray-600 dark:text-gray-400 font-medium">
-              Δεν υπάρχουν διαθέσιμα newsletters ακόμα
+            <p className={`font-medium ${
+              activeNetwork !== 'cforc' && externalFailed
+                ? 'text-orange-600 dark:text-orange-400'
+                : 'text-gray-600 dark:text-gray-400'}`}>
+              {emptyMessage}
             </p>
           </div>
         )}
 
-        {!loading && !error && newsletters.length > 0 && (
-          <>
-            <div className="flex justify-end mb-6">
-              <ViewToggle view={viewMode} onViewChange={setViewMode} />
-            </div>
-
-            {viewMode === 'grid' ? gridView : listView}
-          </>
-        )}
+        {!loading && !error && filtered.length > 0 && (viewMode === 'grid' ? gridView : listView)}
       </div>
     </section>
   )

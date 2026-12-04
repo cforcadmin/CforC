@@ -144,6 +144,36 @@ export async function getNewsletters() {
 }
 
 /**
+ * Τα τεύχη των ΑΛΛΩΝ δικτύων (CAE, ENCC, ALF, BAN, RESET!).
+ *
+ * Άλλη συλλογή, καμία επαφή με τα `/newsletters`: καμία από τις
+ * τέσσερις αναγνώσεις του αρχείου των μελών δεν τα βλέπει.
+ *
+ * Το κλιμακωτό fallback είναι το ίδιο με της `getNewsletters`: πριν
+ * ανέβει η συλλογή στο Strapi Cloud, το populate σε πεδίο που δεν
+ * υπάρχει ρίχνει ΟΛΗ τη λίστα.
+ *
+ * ΑΛΛΑ Η ΑΠΟΤΥΧΙΑ ΔΕΝ ΓΥΡΙΖΕΙ ΣΚΕΤΗ ΑΔΕΙΑ ΛΙΣΤΑ. Ακριβώς αυτό συνέβη
+ * στις 4/12/2026: η συλλογή έλειπε από τη λίστα επιτρεπόμενων του
+ * `/api/strapi`, κάθε ανάγνωση γύριζε 403, και η καρτέλα ENCC έδειχνε
+ * «δεν υπάρχουν διαθέσιμα newsletters ακόμα» — δηλαδή ανέφερε ως
+ * κανονικό αποτέλεσμα κάτι που ποτέ δεν διαβάστηκε. Ο δείκτης
+ * `readFailed` υπάρχει για να το λέει η οθόνη.
+ */
+export async function getExternalNewsletters() {
+  try {
+    return await fetchStrapiAll('/external-newsletters?populate=Image&sort=Date:desc');
+  } catch {
+    try {
+      return await fetchStrapiAll('/external-newsletters?sort=Date:desc');
+    } catch (err) {
+      console.error('getExternalNewsletters: και οι δύο αναγνώσεις απέτυχαν', err);
+      return { data: [], readFailed: true } as any;
+    }
+  }
+}
+
+/**
  * Ένα τεύχος από το slug του — για τη σελίδα ανάγνωσης.
  *
  * Τα τεύχη που φεύγουν από το OC κρατούν το ΙΔΙΟ το γράμμα (Html) αντί για

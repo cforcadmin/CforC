@@ -13,6 +13,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'activities',
   'open-calls',
   'newsletters',
+  'external-newsletters',
   'projects',
   'project-entries',
   'working-groups',
@@ -22,7 +23,8 @@ const ALLOWED_COLLECTIONS = new Set([
 
 // Collections that are members-only — proxy requires a valid session cookie.
 // Public consumers (e.g. homepage teaser) must use a dedicated public endpoint.
-const MEMBER_ONLY_COLLECTIONS = new Set(['open-calls'])
+// `external-newsletters`: τεύχη άλλων δικτύων, ορατά ΜΟΝΟ στα μέλη (4/12/26).
+const MEMBER_ONLY_COLLECTIONS = new Set(['open-calls', 'external-newsletters'])
 
 export async function GET(
   request: NextRequest,

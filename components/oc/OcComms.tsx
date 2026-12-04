@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import OcCalendar, { type CalEvent } from '@/components/oc/OcCalendar'
 import OcEventForm, { type SeatHolder } from '@/components/oc/OcEventForm'
 import OcCommsSheet from '@/components/oc/OcCommsSheet'
+import OcExternalNewsletters from '@/components/oc/OcExternalNewsletters'
 
 /**
  * ΕΠΙΚΟΙΝΩΝΙΑ — μία οθόνη για τον ρυθμό της επικοινωνίας:
@@ -352,6 +353,9 @@ export default function OcComms() {
           onSaved={load}
         />
       )}
+
+      {/* Τεύχη άλλων δικτύων */}
+      <OcExternalNewsletters />
 
       {/* Έγγραφα */}
       <OcCommsSheet />
