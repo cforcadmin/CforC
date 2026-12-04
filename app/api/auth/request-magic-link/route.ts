@@ -4,6 +4,7 @@ import { isValidEmail, generateMagicLinkToken, hashToken } from '@/lib/auth'
 import { magicLinkLimiter, getRateLimitErrorMessage } from '@/lib/rateLimiter'
 import { checkCsrf } from '@/lib/csrf'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const STRAPI_URL = process.env.STRAPI_URL
@@ -187,6 +188,8 @@ export async function POST(request: NextRequest) {
             <p style="color: #999; font-size: 12px; text-align: center;">
               © 2025 Culture for Change. Όλα τα δικαιώματα διατηρούνται.
             </p>
+          <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+          ${confidentialityBubble('light')}
           </div>
         `
       })

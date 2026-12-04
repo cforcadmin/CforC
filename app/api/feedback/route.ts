@@ -3,6 +3,7 @@ import { feedbackLimiter, getRateLimitErrorMessage } from '@/lib/rateLimiter'
 import { checkCsrf } from '@/lib/csrf'
 import { isRequestKind, isRequestCategory, guessCategory } from '@/lib/siteRequests'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 
@@ -85,6 +86,8 @@ export async function POST(request: Request) {
                   <p style="color:#718096;font-size:12px;margin:0;">
                     Αυτό το email στάλθηκε μέσω του feedback widget — <a href="https://cultureforchange.net" style="color:#FF8B6A;text-decoration:none;">cultureforchange.net</a>
                   </p>
+                <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+                ${confidentialityBubble('cream')}
                 </div>
               </div>
             </body>

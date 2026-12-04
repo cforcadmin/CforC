@@ -1394,6 +1394,7 @@ export function presetsForDesk(desk: string | null | undefined): Preset[] {
  * διευκόλυνση. Όταν αλλάξει το πρότυπο, ξανατρέχει η αντιγραφή συνειδητά.
  */
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
+import { confidentialityBubbleRow, confidentialityBubbleBand, type DisclaimerTone } from '@/lib/emailDisclaimer'
 import INTERNAL_NL_BLOCKS from '@/lib/presets/internalNewsletter.json'
 import EXTERNAL_NL_BLOCKS from '@/lib/presets/externalNewsletter.json'
 
@@ -1547,18 +1548,19 @@ const isItMailbox = (email: string | null | undefined): boolean =>
  */
 const IT_PHONE = { dial: '+306906601429', shown: '+30 690 660 1429' } as const
 
-const confidentialityRow = (): string => `
-  <tr>
-    <td class="px" align="center" style="padding:16px 48px 26px 48px;font-family:${FONT};font-size:11px;line-height:17px;color:${BRAND.inkMuted};mso-line-height-rule:exactly;">
-      _______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="${PUBLIC_SITE_URL}/email-confidentiality-disclaimer" style="color:${BRAND.coral};text-decoration:underline;">here</a>
-    </td>
-  </tr>`
-
+/**
+ * Η ρήτρα ΔΕΝ είναι πια προνόμιο μιας θυρίδας.
+ *
+ * Ήταν τυπωμένη μόνο όταν υπέγραφε το `it@`: κάθε άλλος ρόλος — Συντονισμός,
+ * Ταμείο, Γραμματεία — έστελνε χωρίς ρήτρα, και κανείς δεν το έβλεπε επειδή
+ * το IT ήταν ακριβώς η θυρίδα από την οποία γίνονταν οι δοκιμές. Τώρα την
+ * τυπώνει το `footerCore` ΜΕΣΑ στην κάρτα, για κάθε υπογραφή και κάθε ρόλο.
+ * (Απόφαση 4/12/2026.)
+ */
 function footerHtml(
   style: FooterStyle, look: FooterLook, signer: CampaignSigner, year: number, withLogo: boolean,
 ): string {
   return footerCore(style, look, signer, year, withLogo)
-    + (isItMailbox(signer.email) ? confidentialityRow() : '')
 }
 
 export const FOOTER_STYLES = [
@@ -1607,6 +1609,14 @@ function footerCore(
     darkFull: { bg: BRAND.ink, ink: BRAND.white, soft: '#D8D8D8', link: BRAND.coral, tiny: '#A0A0A0', logo: LOGO_LIGHT, full: true },
   }
   const skin = skins[look] || skins.plain
+
+  /** Η φούσκα της ρήτρας ακολουθεί τη ζώνη, αλλιώς σβήνει στη μία από τις τέσσερις */
+  const tone: DisclaimerTone =
+    look === 'cream' || look === 'creamFull' ? 'cream'
+      : look === 'coral' || look === 'coralFull' ? 'coral'
+        : look === 'dark' || look === 'darkFull' ? 'dark'
+          : 'light'
+  const clause = confidentialityBubbleRow(tone)
 
   const big = `font-family:${FONT};font-size:17px;line-height:24px;color:${skin.ink};font-weight:bold;mso-line-height-rule:exactly;`
   const small = `font-family:${FONT};font-size:15px;line-height:22px;color:${skin.soft};mso-line-height-rule:exactly;`
@@ -1665,7 +1675,7 @@ function footerCore(
   <tr><td height="28" style="height:28px;line-height:28px;font-size:0;">&nbsp;</td></tr>
   <tr>
     <td class="px" style="background-color:${skin.bg};padding:32px 48px;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${withMark(rows)}</table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${withMark(rows)}${clause}</table>
     </td>
   </tr>`
   }
@@ -1676,7 +1686,7 @@ function footerCore(
     <td class="px" style="padding:16px 48px 40px 48px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:${skin.bg};border-radius:16px;">
         <tr><td style="padding:24px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${withMark(rows)}</table>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${withMark(rows)}${clause}</table>
         </td></tr>
       </table>
     </td>
@@ -1689,7 +1699,7 @@ function footerCore(
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
         <tr><td colspan="${withLogo ? 2 : 1}" height="1" style="height:1px;line-height:1px;font-size:0;background-color:${BRAND.rule};">&nbsp;</td></tr>
         <tr><td colspan="${withLogo ? 2 : 1}" height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
-        ${withMark(rows)}
+        ${withMark(rows)}${clause}
       </table>
     </td>
   </tr>`
@@ -1823,7 +1833,24 @@ export function normaliseNewsletterFooter(v: Partial<NewsletterFooter> | null | 
  * προεπισκόπηση θα έπαυε να δείχνει ό,τι φεύγει — ακριβώς το σφάλμα
  * «προεπισκόπηση ≠ σταλμένο» που διορθώθηκε στις 20/10/2026.
  */
+/**
+ * Η ρήτρα μπαίνει στο ΤΕΛΟΣ κάθε διάταξης, από ΕΝΑ σημείο.
+ *
+ * Το υποσέλιδο newsletter έχει έξι διατάξεις και καθεμία επιστρέφει από δικό
+ * της `case`. Μια ρήτρα γραμμένη μέσα στα `case` θα έλειπε από όποια διάταξη
+ * προστεθεί αύριο — και θα έλειπε ΣΙΩΠΗΛΑ, γιατί κανείς δεν διαβάζει έξι
+ * υποσέλιδα για να δει ποιο ξεχάστηκε. Το περιτύλιγμα δεν ξεχνιέται.
+ *
+ * Τόνος `light`: οι ζώνες είναι στρογγυλές νησίδες μέσα στη ΛΕΥΚΗ κάρτα των
+ * 600px, άρα η φούσκα κάθεται σε λευκό — όπως και η γκρι ζώνη της απεγγραφής
+ * ακριβώς από πάνω της. Ίδια περιθώρια (24px) με τις υπόλοιπες ζώνες.
+ */
 function newsletterFooterHtml(cfg: NewsletterFooter, withUnsub = true): string {
+  return newsletterFooterCore(cfg, withUnsub)
+    + confidentialityBubbleBand('light', '0 24px 24px 24px')
+}
+
+function newsletterFooterCore(cfg: NewsletterFooter, withUnsub = true): string {
   interface Skin { bg: string; ink: string; soft: string; logo: string; icon: 'onDark' | 'onLight' }
   const skins: Record<'coral' | 'dark' | 'cream' | 'white', Skin> = {
     coral: { bg: BRAND.coral, ink: BRAND.ink, soft: BRAND.ink, logo: LOCKUP_LIGHT, icon: 'onDark' },

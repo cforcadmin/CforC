@@ -4,6 +4,7 @@ import { verifyToken } from '@/lib/auth'
 import { workingGroupJoinLimiter, getRateLimitErrorMessage } from '@/lib/rateLimiter'
 import { checkCsrf } from '@/lib/csrf'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
@@ -201,6 +202,8 @@ export async function POST(request: Request) {
                   <p style="color: #718096; font-size: 12px; margin: 8px 0 0 0;">
                     <a href="https://cultureforchange.net" style="color: #FF8B6A; text-decoration: none;">cultureforchange.net</a>
                   </p>
+                <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+                ${confidentialityBubble('cream')}
                 </div>
               </div>
             </body>

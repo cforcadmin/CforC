@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { checkCsrf } from '@/lib/csrf'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024 // 5MB
@@ -120,6 +121,8 @@ export async function POST(request: NextRequest) {
                 </div>
                 <div style="padding: 20px 30px; background-color: #f7fafc; border-radius: 0 0 16px 16px; font-size: 11px; color: #a0aec0; text-align: center;">
                   Αυτό το μήνυμα στάλθηκε μέσω της φόρμας επικοινωνίας του cultureforchange.net
+                <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+                ${confidentialityBubble('cream')}
                 </div>
               </div>
             </body>

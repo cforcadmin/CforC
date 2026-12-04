@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 function escapeHtml(str: string): string {
   return str
@@ -271,6 +272,8 @@ export async function GET(request: Request) {
                     <p style="color: #718096; font-size: 14px; margin: 10px 0 0 0;">
                       <a href="https://cultureforchange.net" style="color: #FF6B4A; text-decoration: none;">cultureforchange.net</a>
                     </p>
+                  <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+                  ${confidentialityBubble('cream')}
                   </div>
                 </div>
               </body>

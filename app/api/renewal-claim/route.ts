@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/auth'
 import { sendOcEmail, FINANCE_EMAIL, sendOcEmailOrWarn } from '@/lib/ocEmails'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 /**
  * Δήλωση «πλήρωσα τη συνδρομή μου» (ανανέωση μέλους) — από το κουμπί του
@@ -152,7 +153,7 @@ OC → Επισκόπηση → κλικ στο tile «Πληρωμένο» (ή 
 <a href="${PUBLIC_SITE_URL}/oc?open=renewals"
    style="display:inline-block;background:#2D2D2D;color:#FFFFFF;font-weight:bold;font-size:14px;text-decoration:none;padding:12px 26px;border-radius:999px;">Άνοιγμα λίστας δηλώσεων →</a>
 </p>
-</div></body></html>`
+<div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>${confidentialityBubble('light')}</div></body></html>`
     await sendOcEmailOrWarn('renewal-claim: ειδοποίηση finance', FINANCE_EMAIL, `Δήλωση πληρωμής συνδρομής — ${name}`, html)
 
     return NextResponse.json({ ok: true, already, receiptStored: !!receiptId })

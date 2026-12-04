@@ -1,4 +1,5 @@
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 /**
  * Email δηλώσεων συμμετοχής.
  *
@@ -37,7 +38,7 @@ function shell(title: string, inner: string): string {
     ${inner}
   </td></tr>
   <tr><td style="background-color:#2D2D2D;padding:20px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#CCCCCC;text-align:center;">
-    Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change
+    Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change<div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
   </td></tr>
 </table>
 </td></tr>

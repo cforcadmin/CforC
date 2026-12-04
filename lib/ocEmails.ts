@@ -9,6 +9,7 @@
 
 import { FINANCE_MONTHLY_STEPS, renderGuideHtml, adminPhrase } from './financeMonthlyGuide'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
+import { confidentialityBubble, confidentialityBubbleRow, confidentialityBubbleBand } from '@/lib/emailDisclaimer'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const FROM = 'Culture for Change <noreply@cultureforchange.net>'
@@ -323,7 +324,7 @@ export function applicationReceivedEmailHtml(firstName: string, signerName = 'Cu
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -549,7 +550,7 @@ export function approvedEmailHtml(firstName: string, claimUrl: string, signerNam
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -807,7 +808,7 @@ export function reminderEmailHtml(firstName: string, claimUrl: string, signerNam
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -988,7 +989,7 @@ export function paymentFailedEmailHtml(firstName: string, claimUrl: string, sign
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1169,7 +1170,7 @@ export function welcomeEmailHtml(firstName: string, signerName = 'Culture for Ch
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή ολοκληρώθηκε η εγγραφή σου ως μέλος.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1277,7 +1278,7 @@ export function financeWelcomeEmailHtml(firstName: string, signerName = 'Culture
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή ολοκληρώθηκε η εγγραφή σου ως μέλος.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1385,7 +1386,7 @@ export function manualReceiptEmailHtml(firstName: string, detail: string, signer
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή καταχωρήθηκε πληρωμή σου προς το Culture for Change.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1543,7 +1544,7 @@ export function subscriptionReminderEmailHtml(
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email ως μέλος του δικτύου Culture for Change.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1698,7 +1699,7 @@ export function renewalPaymentFailedEmailHtml(
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email ως μέλος του δικτύου Culture for Change.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -1912,7 +1913,7 @@ export function monthlyDispatchEmailHtml(
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change<br>Λεωφόρος Αλεξάνδρας 48, 11473 Αθήνα · ΑΦΜ 996788256<br>Λαμβάνετε αυτό το email ως συνεργαζόμενο λογιστικό γραφείο του σωματείου.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -2001,7 +2002,7 @@ export function treasuryReminderEmailHtml(
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:32px 48px 32px 48px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>${confidentialityBubbleRow('dark')}
       </table>
     </td>
   </tr>
@@ -2100,7 +2101,7 @@ export function monthReadyEmailHtml(
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:32px 48px 32px 48px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>${confidentialityBubbleRow('dark')}
       </table>
     </td>
   </tr>
@@ -2220,7 +2221,7 @@ ${body}
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:32px 48px 32px 48px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change</td></tr>${confidentialityBubbleRow('dark')}
       </table>
     </td>
   </tr>
@@ -2399,7 +2400,7 @@ export function departureEmailHtml(firstName: string, signerName = 'Culture for 
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή ολοκληρώθηκε η διαγραφή σου από το μητρώο μελών.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -2497,7 +2498,7 @@ export function paymentClaimNoticeHtml(name: string, email: string, applicationI
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Εσωτερική ειδοποίηση του Operational Center προς την ομάδα οικονομικών.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -2633,6 +2634,7 @@ export function financeMonthlyReminderEmailHtml(monthLabel: string, adminName?: 
     </td>
   </tr>
 
+${confidentialityBubbleBand('light')}
 </table>
 </td></tr>
 </table>
@@ -2773,7 +2775,7 @@ export function expenseClaimSubmittedEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:24px 48px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">
-      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Αυτόματη ειδοποίηση από το Operational Center.
+      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Αυτόματη ειδοποίηση από το Operational Center.<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
     </td>
   </tr>
 </table>
@@ -2894,7 +2896,7 @@ export function expenseClaimReceivedEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:24px 48px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">
-      Δίκτυο Culture for Change — Αθήνα, Ελλάδα
+      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
     </td>
   </tr>
 </table>
@@ -2972,7 +2974,7 @@ export function expenseClaimReminderEmailHtml(opts: {
   <tr><td class="px" style="padding:24px 48px 32px 48px;">&nbsp;</td></tr>
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:24px 48px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">
-      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Αυτόματη υπενθύμιση κάθε 5 ημέρες, όσο το εξοδολόγιο μένει απλήρωτο.
+      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Αυτόματη υπενθύμιση κάθε 5 ημέρες, όσο το εξοδολόγιο μένει απλήρωτο.<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
     </td>
   </tr>
 </table>
@@ -3103,6 +3105,7 @@ export function expenseClaimDueEmailHtml(opts: {
       <div style="font-size:15px;line-height:22px;"><a href="mailto:finance@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">finance@cultureforchange.net</a></div>
     </td>
   </tr>
+${confidentialityBubbleBand('light')}
 </table>
 </td></tr>
 </table>
@@ -3213,6 +3216,7 @@ export function expenseClaimDueCorrectedEmailHtml(opts: {
       <div style="font-size:15px;line-height:22px;color:#5A5A5A;">Οικονομικά — Culture for Change</div>
     </td>
   </tr>
+${confidentialityBubbleBand('light')}
 </table>
 </td></tr>
 </table>
@@ -3363,7 +3367,7 @@ export function expenseClaimPaidEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px" align="center" style="background-color:#2D2D2D;padding:24px 48px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;">
-      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες εξοδολόγιο.
+      Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες εξοδολόγιο.<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
     </td>
   </tr>
 </table>
@@ -3749,7 +3753,7 @@ export function applicationExpiredEmailHtml(opts: {
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
@@ -4076,7 +4080,7 @@ ${owedSection}
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή άλλαξε το email του λογαριασμού σου ως μέλος.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>

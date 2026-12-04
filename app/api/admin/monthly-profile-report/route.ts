@@ -4,6 +4,7 @@ import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, treasuryReminderEmailHtml, FINANCE_FROM, FINANCE_EMAIL } from '@/lib/ocEmails'
 import { ocUrl } from '@/lib/siteUrl'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 export const maxDuration = 60
 
@@ -275,6 +276,8 @@ async function runJob(request: NextRequest, log: RunNote) {
               <p style="color: #718096; font-size: 13px; margin: 0;">
                 Αυτόματη αναφορά από το Culture for Change
               </p>
+            <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>
+            ${confidentialityBubble('cream')}
             </div>
           </div>
         </body>

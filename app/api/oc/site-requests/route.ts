@@ -9,6 +9,7 @@ import {
   type RequestStatus,
 } from '@/lib/siteRequests'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 export const maxDuration = 60
 
@@ -180,7 +181,7 @@ function completedEmailHtml(name: string, message: string): string {
     <p style="margin:0;font-size:14px;color:#666666;">Αν χρειάζεσαι κάτι ακόμη, απάντησε σε αυτό το email.</p>
   </td></tr>
   <tr><td style="background-color:#2D2D2D;padding:20px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#CCCCCC;text-align:center;">
-    Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change
+    Σωματείο Κοινωνικής και Πολιτισμικής Καινοτομίας — Culture for Change<div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>${confidentialityBubble('dark')}
   </td></tr>
 </table>
 </td></tr></table></body></html>`

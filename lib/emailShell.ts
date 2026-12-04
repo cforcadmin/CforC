@@ -14,6 +14,7 @@
  * ΓΙΑΤΙ ΠΙΝΑΚΕΣ ΚΑΙ ΕΜΦΥΤΑ STYLES: το Outlook αγνοεί flexbox και grid, και
  * τα <style> blocks τα πετά σε μέρη. Ό,τι πρέπει να φανεί, φαίνεται inline.
  */
+import { confidentialityBubbleRow } from '@/lib/emailDisclaimer'
 
 export interface HouseEmailOpts {
   /** Η μικρή γραμμή πάνω από τον τίτλο — μένει «CULTURE FOR CHANGE» */
@@ -151,7 +152,7 @@ export function houseEmail(o: HouseEmailOpts): string {
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
         <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>${o.footerNote}</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:17px;color:#8A8A8A;mso-line-height-rule:exactly;">_______________________________________________________________<br>This email may contain confidential information. Read full disclaimer <a href="https://www.cultureforchange.net/email-confidentiality-disclaimer" style="color:#FF8B6A;text-decoration:underline;">here</a></td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
       </table>
     </td>
   </tr>
