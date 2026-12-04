@@ -36,9 +36,9 @@ export interface Network {
 export const NETWORKS: Network[] = [
   { id: 'cae', label: 'CAE', name: 'Culture Action Europe' },
   { id: 'encc', label: 'ENCC', name: 'European Network of Cultural Centres' },
+  { id: 'reset', label: 'RESET!', name: 'Reset! Network' },
   { id: 'alf', label: 'ALF', name: 'Anna Lindh Foundation' },
   { id: 'ban', label: 'BAN', name: 'Bosch Alumni Network' },
-  { id: 'reset', label: 'RESET!', name: 'Reset! Network' },
 ]
 
 /**
