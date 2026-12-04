@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { getNewsletters, getExternalNewsletters } from '@/lib/strapi'
+import { formatDateOnly } from '@/lib/dateOnly'
 import type { StrapiResponse, Newsletter, ExternalNewsletter, StrapiMediaObject, StrapiMediaArray } from '@/lib/types'
 import LoadingIndicator from '@/components/LoadingIndicator'
 import ViewToggle from '@/components/shared/ViewToggle'
@@ -189,7 +190,7 @@ export default function NewslettersContent() {
                   dateTime={newsletter.Date}
                   className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium"
                 >
-                  {new Date(newsletter.Date).toLocaleDateString('el-GR', { month: 'long', year: 'numeric' })}
+                  {formatDateOnly(newsletter.Date, 'el-GR', { month: 'long', year: 'numeric' })}
                 </time>
                 <span className="inline-block bg-coral/10 dark:bg-coral/20 text-charcoal dark:text-gray-100 border border-charcoal dark:border-gray-400 text-xs px-3 py-1 rounded-full">
                   Newsletter
@@ -243,7 +244,7 @@ export default function NewslettersContent() {
             <div className="flex-1 min-w-0">
               <h3 className="text-base font-bold text-charcoal dark:text-gray-100 line-clamp-1 group-hover:text-coral dark:group-hover:text-coral-light transition-colors">{newsletter.Title}</h3>
               <span className="text-xs text-gray-500 dark:text-gray-400">
-                {new Date(newsletter.Date).toLocaleDateString('el-GR', { month: 'long', year: 'numeric' })}
+                {formatDateOnly(newsletter.Date, 'el-GR', { month: 'long', year: 'numeric' })}
               </span>
             </div>
             <svg className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

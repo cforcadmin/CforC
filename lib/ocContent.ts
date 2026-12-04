@@ -2,6 +2,7 @@ import {
   campaignPageHtml, renderCampaignText, visibleBlocks, type Block, type HeaderStyle,
 } from '@/lib/campaignBlocks'
 import { toPageSkin } from '@/lib/pageSkin'
+import { dateOnlyParts } from '@/lib/dateOnly'
 
 /**
  * ΤΑ ΤΕΣΣΕΡΑ ΕΙΔΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΤΟΥ SITE — ΔΗΛΩΜΕΝΑ ΜΙΑ ΦΟΡΑ.
@@ -572,11 +573,11 @@ export function cardPreviewHtml(key: ContentTypeKey, fields: Record<string, any>
   const src = shot?.src ? mediaUrl(String(shot.src)) : ''
   const alt = esc(fields.ImageAltText || fields[t.titleField] || '')
 
-  /* Η κάρτα γράφει «4/12/2026», όχι «4 Δεκεμβρίου». Τα μέρη διαβάζονται
-     αυτούσια από τη συμβολοσειρά: το `new Date('2026-12-04')` είναι μεσάνυχτα
-     UTC και σε μηχάνημα πίσω από το UTC γυρίζει την ΠΡΟΗΓΟΥΜΕΝΗ μέρα. */
-  const m = String(fields.Deadline || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
-  const deadline = m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : 'Ανοιχτή'
+  /* Η κάρτα γράφει «4/12/2026», όχι «4 Δεκεμβρίου» — και με τον κοινό
+     αναγνώστη, όχι με δικό της regex: ο κανόνας της σκέτης ημερομηνίας ζει
+     στο lib/dateOnly.ts. */
+  const dl = dateOnlyParts(String(fields.Deadline || '').slice(0, 10))
+  const deadline = dl ? `${dl.d}/${dl.m}/${dl.y}` : 'Ανοιχτή'
 
   const clamp = (n: number) =>
     `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden;`
@@ -656,13 +657,14 @@ const mediaUrl = (u: string): string =>
  * ώρα — γι' αυτό κρατιέται μόνο το ημερολογιακό μέρος της.
  */
 export function greekDate(value: string): string {
-  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (!m) return ''
-  const [, y, mo, d] = m
+  /* Δέχεται ΚΑΙ στιγμή, κρατώντας το ημερολογιακό της μέρος — γι' αυτό
+     κόβεται στους δέκα χαρακτήρες πριν περάσει στον κοινό αναγνώστη. */
+  const p = dateOnlyParts(String(value ?? '').slice(0, 10))
+  if (!p) return ''
   const months = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου',
     'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου']
-  const name = months[Number(mo) - 1]
-  return name ? `${Number(d)} ${name} ${y}` : ''
+  const name = months[p.m - 1]
+  return name ? `${p.d} ${name} ${p.y}` : ''
 }
 
 const splitList = (v: any): string[] =>

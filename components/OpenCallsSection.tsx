@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import BlurredImage from './shared/BlurredImage'
+import { formatDateOnly } from '@/lib/dateOnly'
 import LoadingIndicator from './LoadingIndicator'
 import LocalizedText from './LocalizedText'
 import { useTranslation } from './TranslationProvider'
@@ -130,7 +131,7 @@ function FlipCard({ call, expired, onClick }: { call: OpenCall; expired?: boolea
                     dateTime={call.Deadline}
                     className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${expired ? 'bg-gray-500 text-white' : 'bg-charcoal dark:bg-gray-800 text-white'}`}
                   >
-                    {new Date(call.Deadline).toLocaleDateString('el-GR')}
+                    {formatDateOnly(call.Deadline)}
                   </time>
                 ) : (
                   <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${expired ? 'bg-gray-500 text-white' : 'bg-charcoal dark:bg-gray-800 text-white'}`}>
@@ -176,7 +177,7 @@ function FlipCard({ call, expired, onClick }: { call: OpenCall; expired?: boolea
                     dateTime={call.Deadline}
                     className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${expired ? 'bg-gray-500 text-white' : 'bg-charcoal dark:bg-gray-800 text-white'}`}
                   >
-                    {new Date(call.Deadline).toLocaleDateString('el-GR')}
+                    {formatDateOnly(call.Deadline)}
                   </time>
                 ) : (
                   <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${expired ? 'bg-gray-500 text-white' : 'bg-charcoal dark:bg-gray-800 text-white'}`}>

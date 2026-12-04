@@ -1,5 +1,6 @@
 'use client'
 import { summaryOf } from '@/lib/articleText'
+import { formatDateOnly } from '@/lib/dateOnly'
 
 import { useState, useRef } from 'react'
 import Link from 'next/link'
@@ -95,7 +96,7 @@ export default function NewsFlipCard({ activity, fromTab, cool }: { activity: Ac
                   dateTime={activity.Date}
                   className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium"
                 >
-                  {new Date(activity.Date).toLocaleDateString('el-GR')}
+                  {formatDateOnly(activity.Date)}
                 </time>
                 {activity.Category && (
                   <span className="inline-block bg-coral/10 dark:bg-coral/20 text-charcoal dark:text-gray-100 border border-charcoal dark:border-gray-400 text-xs px-3 py-1 rounded-full">
@@ -136,7 +137,7 @@ export default function NewsFlipCard({ activity, fromTab, cool }: { activity: Ac
                   dateTime={activity.Date}
                   className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium"
                 >
-                  {new Date(activity.Date).toLocaleDateString('el-GR')}
+                  {formatDateOnly(activity.Date)}
                 </time>
                 {activity.Category && (
                   <button

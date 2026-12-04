@@ -8,6 +8,7 @@ import CookieConsent from '@/components/CookieConsent'
 import CombinedCtaSection from '@/components/CombinedCtaSection'
 import ScrollToTop from '@/components/ScrollToTop'
 import Link from 'next/link'
+import { formatDateOnly } from '@/lib/dateOnly'
 import Image from 'next/image'
 import { getActivityById, getActivities } from '@/lib/strapi'
 import type { StrapiResponse, Activity } from '@/lib/types'
@@ -189,7 +190,7 @@ function ActivityDetailPageContent({ initialActivity }: { initialActivity?: any 
           <div className="mb-8">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-block bg-orange-50 dark:bg-gray-700 dark:text-gray-200 border border-charcoal dark:border-gray-400 px-4 py-2 rounded-full text-sm font-medium">
-                {new Date(activity.Date).toLocaleDateString('el-GR', {
+                {formatDateOnly(activity.Date, 'el-GR', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric'

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { getActivities } from '@/lib/strapi'
+import { formatDateOnly } from '@/lib/dateOnly'
 import type { StrapiResponse, StrapiData, Activity } from '@/lib/types'
 
 export default function StrapiActivitiesExample() {
@@ -112,7 +113,7 @@ export default function StrapiActivitiesExample() {
                 </p>
 
                 <p className="text-xs text-gray-400">
-                  Date: {new Date(activity.Date).toLocaleDateString()}
+                  Date: {formatDateOnly(activity.Date)}
                 </p>
 
                 <p className="text-xs text-gray-400">

@@ -10,6 +10,7 @@ import CombinedCtaSection from '@/components/CombinedCtaSection'
 import ScrollToTop from '@/components/ScrollToTop'
 import LoadingIndicator from '@/components/LoadingIndicator'
 import Link from 'next/link'
+import { formatDateOnly } from '@/lib/dateOnly'
 import Image from 'next/image'
 import { getActivities } from '@/lib/strapi'
 import type { StrapiResponse, Activity } from '@/lib/types'
@@ -552,7 +553,7 @@ function ActivitiesPageContent() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                         <time dateTime={activity.Date} className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-0.5 rounded-full text-xs font-medium">
-                          {new Date(activity.Date).toLocaleDateString('el-GR')}
+                          {formatDateOnly(activity.Date)}
                         </time>
                         {activity.Category && (
                           <button

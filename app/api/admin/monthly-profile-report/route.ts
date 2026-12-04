@@ -4,6 +4,7 @@ import { getSeatHolder } from '@/lib/ocRoles'
 import { sendOcEmail, treasuryReminderEmailHtml, FINANCE_FROM, FINANCE_EMAIL } from '@/lib/ocEmails'
 import { ocUrl } from '@/lib/siteUrl'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { formatDateOnly } from '@/lib/dateOnly'
 import { confidentialityBubble } from '@/lib/emailDisclaimer'
 
 export const maxDuration = 60
@@ -87,7 +88,7 @@ async function sendTreasuryReminder(): Promise<string> {
       if (row) {
         last = {
           amount: Number(row.Bank).toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          date: new Date(row.AsOf).toLocaleDateString('el-GR'),
+          date: formatDateOnly(row.AsOf),
         }
       }
     } catch { /* η συλλογή μπορεί να μην υπάρχει ακόμη */ }

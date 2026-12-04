@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getOpenCalls } from '@/lib/strapi'
+import { formatDateOnly } from '@/lib/dateOnly'
 import type { StrapiResponse, OpenCall } from '@/lib/types'
 import LocalizedText from '@/components/LocalizedText'
 import LoadingIndicator from '@/components/LoadingIndicator'
@@ -104,7 +105,7 @@ function FlipCard({ call, getImageUrl, cool }: { call: OpenCall; getImageUrl: (c
                     dateTime={call.Deadline}
                     className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium"
                   >
-                    {new Date(call.Deadline).toLocaleDateString('el-GR')}
+                    {formatDateOnly(call.Deadline)}
                   </time>
                 ) : (
                   <span className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium">
@@ -161,7 +162,7 @@ function FlipCard({ call, getImageUrl, cool }: { call: OpenCall; getImageUrl: (c
                     dateTime={call.Deadline}
                     className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium"
                   >
-                    {new Date(call.Deadline).toLocaleDateString('el-GR')}
+                    {formatDateOnly(call.Deadline)}
                   </time>
                 ) : (
                   <span className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium">
@@ -532,7 +533,7 @@ export default function OpenCallsContent() {
                   <div className="flex flex-col items-center gap-1 min-w-[80px] flex-shrink-0">
                     {call.Deadline ? (
                       <time dateTime={call.Deadline} className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap">
-                        {new Date(call.Deadline).toLocaleDateString('el-GR')}
+                        {formatDateOnly(call.Deadline)}
                       </time>
                     ) : (
                       <span className="inline-block bg-charcoal dark:bg-gray-600 text-white px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap">
