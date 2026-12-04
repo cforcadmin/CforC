@@ -5,6 +5,7 @@ import OcCalendar, { type CalEvent } from '@/components/oc/OcCalendar'
 import OcEventForm, { type SeatHolder } from '@/components/oc/OcEventForm'
 import OcCommsSheet from '@/components/oc/OcCommsSheet'
 import OcExternalNewsletters from '@/components/oc/OcExternalNewsletters'
+import { EXTERNAL_NEWSLETTER_WRITER_SEATS } from '@/lib/externalNewsletters'
 
 /**
  * ΕΠΙΚΟΙΝΩΝΙΑ — μία οθόνη για τον ρυθμό της επικοινωνίας:
@@ -177,7 +178,7 @@ function NewsletterCard({ title, list, campaigns, avg, tone }: {
   )
 }
 
-export default function OcComms() {
+export default function OcComms({ seat }: { seat?: string | null }) {
   const [data, setData] = useState<CommsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -355,7 +356,8 @@ export default function OcComms() {
       )}
 
       {/* Τεύχη άλλων δικτύων */}
-      <OcExternalNewsletters />
+      <OcExternalNewsletters
+        canWrite={EXTERNAL_NEWSLETTER_WRITER_SEATS.includes(seat || '')} />
 
       {/* Έγγραφα */}
       <OcCommsSheet />

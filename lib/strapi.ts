@@ -79,7 +79,7 @@ async function fetchStrapi(endpoint: string, options: RequestInit = {}) {
  * δεν εμφανίζονταν καθόλου στο site και κανείς δεν το είχε προσέξει.
  * Επιστρέφει το ίδιο σχήμα ({ data, meta }) ώστε να μην αλλάζουν οι καλούντες.
  */
-async function fetchStrapiAll(endpoint: string, options: RequestInit = {}) {
+export async function fetchStrapiAll(endpoint: string, options: RequestInit = {}) {
   const join = endpoint.includes('?') ? '&' : '?';
   const data: any[] = [];
   let meta: any = null;

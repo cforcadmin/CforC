@@ -10,6 +10,11 @@ import OcOverview from '@/components/oc/OcOverview'
 import OcFinances from '@/components/oc/OcFinances'
 import OcMonthlyView from '@/components/oc/OcMonthlyView'
 import OcComms from '@/components/oc/OcComms'
+import OcExternalNewsletters from '@/components/oc/OcExternalNewsletters'
+import OcCollapseHeader from '@/components/oc/OcCollapseHeader'
+import { buildCsv, downloadCsv, datedFilename } from '@/lib/csv'
+import { CONTROL } from '@/components/shared/controlTokens'
+import { EXTERNAL_NEWSLETTER_WRITER_SEATS } from '@/lib/externalNewsletters'
 import OcContent from '@/components/oc/OcContent'
 import OcAdmin from '@/components/oc/OcAdmin'
 import OcCampaigns from '@/components/oc/OcCampaigns'
@@ -205,6 +210,21 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
   /** Η αλλαγή έδρας δεν έφτασε στον server — το λέμε αντί να το κρύψουμε */
   const [seatError, setSeatError] = useState<string | null>(null)
   const [showWearPanel, setShowWearPanel] = useState(false)
+  /** Η «Έγκριση/Απόρριψη Μελών» ξεκινά κλειστή: στα Μέλη η καθημερινή δουλειά είναι
+   *  τα τεύχη και το γράμμα — οι αιτήσεις ανοίγουν όταν τις ζητήσεις. */
+  const [newMembersOpen, setNewMembersOpen] = useState(false)
+
+  /** Εξαγωγή των αιτήσεων ΟΠΩΣ ΦΑΙΝΟΝΤΑΙ — ίδια σειρά, όλες, όχι οι ορατές. */
+  const exportApplications = () => {
+    downloadCsv(
+      buildCsv(applications, [
+        { header: 'Ονοματεπώνυμο', value: a => a.name || '' },
+        { header: 'Ημ. υποβολής', value: a => (a.submittedAt || '').slice(0, 10) },
+        { header: 'Κατάσταση', value: a => (APP_STATE_LABELS[a.state] || APP_STATE_LABELS.submitted).label },
+      ]),
+      datedFilename('CforC-αιτήσεις-μελών'),
+    )
+  }
   // Καθολική επαναφορά διάταξης (Ρυθμίσεις): null → 'ask' → 'busy' → 'done'
   const [layoutReset, setLayoutReset] = useState<null | 'ask' | 'busy' | 'done'>(null)
   // Οι ενότητες που βλέπει η τρέχουσα θέση (η «Διορθώσεις / Προτάσεις» μόνο το IT)
@@ -628,7 +648,25 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
 
           {activeSection === 'members' && (
             <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-8">
-              <h2 className="text-2xl font-bold text-charcoal dark:text-gray-100 mb-6">Νέα μέλη</h2>
+              <OcCollapseHeader
+                open={newMembersOpen}
+                onToggle={() => setNewMembersOpen(v => !v)}
+                title="Έγκριση/Απόρριψη Μελών"
+                count={applications.length}
+              />
+
+              <div className={newMembersOpen ? 'mt-6' : 'hidden'}>
+              {applications.length > 0 && (
+                <div className="flex justify-end mb-3">
+                  {/* Ίδιος εξαγωγέας με το Μητρώο: `lib/csv` — διαχωριστής «;»
+                      και BOM, αλλιώς το ελληνικό Excel σπάει τα ονόματα.
+                      Η ημερομηνία βγαίνει ΙSO: σε φύλλο ταξινομείται σωστά,
+                      ενώ το «04/12/2026» γίνεται κείμενο ή λάθος μήνας. */}
+                  <button type="button" onClick={exportApplications} className={`${CONTROL} font-bold`}>
+                    Εξαγωγή CSV ({applications.length})
+                  </button>
+                </div>
+              )}
               {applications.length === 0 ? (
                 <p className="text-gray-400 dark:text-gray-500">Καμία αίτηση ακόμη.</p>
               ) : (
@@ -667,6 +705,7 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
               <p className="text-xs text-gray-400 dark:text-gray-500 mt-5">
                 Τα «Τακτικά μέλη» (μητρώο με πληρωμές ανά έτος) έρχονται με τη φάση των Οικονομικών.
               </p>
+              </div>
 
               {/* Φόρμες αποχώρησης */}
               <div className="border-t border-gray-200 dark:border-gray-700 mt-8 pt-6">
@@ -831,7 +870,18 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
           )}
 
 
-          {activeSection === 'comms' && <OcComms />}
+          {activeSection === 'comms' && <OcComms seat={activeSeat} />}
+
+          {/* Τεύχη άλλων δικτύων — ΚΑΙ στα Μέλη, πάνω από το γραφείο email.
+              Το γραφείο των Μελών είναι της Κοινότητας (OC_EMAIL_DESKS), και
+              η Κοινότητα καταχωρεί τεύχη: η οθόνη στέκεται εκεί που δουλεύει,
+              δίπλα στο γράμμα που θα τα ανακοινώσει. */}
+          {activeSection === 'members' && (
+            <div className="mt-8">
+              <OcExternalNewsletters
+                canWrite={EXTERNAL_NEWSLETTER_WRITER_SEATS.includes(activeSeat || '')} />
+            </div>
+          )}
 
           {/* Το περιεχόμενο του site — Νέα, Έργα, Καταχωρήσεις — δίπλα στο
               email και στο newsletter, γιατί είναι η ίδια δουλειά με τα ίδια

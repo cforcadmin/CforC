@@ -13,6 +13,7 @@ const {
   validateExternalNewsletter,
   isNetworkId,
   NETWORKS,
+  EXTERNAL_NEWSLETTER_WRITER_SEATS,
 } = require('@/lib/externalNewsletters')
 
 describe('cleanNewsletterUrl', () => {
@@ -116,5 +117,52 @@ describe('proxy allowlist', () => {
   it('τα κρατά ΜΟΝΟ για τα μέλη', () => {
     const line = src.split('\n').find((l: string) => l.includes('MEMBER_ONLY_COLLECTIONS = '))
     expect(line).toContain('external-newsletters')
+  })
+})
+
+/**
+ * ΠΟΙΟΣ ΓΡΑΦΕΙ. Το σύνολο κρίνεται σε τρεις διαδρομές (POST, PUT, DELETE)
+ * και σε δύο οθόνες (Μέλη, Επικοινωνία): μία πηγή, ένα τεστ.
+ */
+describe('writer seats', () => {
+  it('η Κοινότητα καταχωρεί — το γραφείο της είναι τα Μέλη', () => {
+    expect(EXTERNAL_NEWSLETTER_WRITER_SEATS).toContain('community')
+  })
+
+  it('είναι ΑΚΡΙΒΩΣ αυτές οι έδρες', () => {
+    expect([...EXTERNAL_NEWSLETTER_WRITER_SEATS].sort())
+      .toEqual(['admin', 'comms', 'community', 'it', 'media'])
+  })
+
+  it('δεν γράφουν ταμίας, συντονισμός, outreach', () => {
+    for (const seat of ['financer', 'coordinator', 'outreach']) {
+      expect(EXTERNAL_NEWSLETTER_WRITER_SEATS).not.toContain(seat)
+    }
+  })
+})
+
+/**
+ * Η ΔΙΟΡΘΩΣΗ ΔΕΝ ΞΑΝΑΔΗΜΟΣΙΕΥΕΙ. Μετρημένο στο ζωντανό Strapi 4/12/26:
+ * το PUT ενημερώνει τη ΔΗΜΟΣΙΕΥΜΕΝΗ εκδοχή. Αν κάποιος προσθέσει
+ * `publishedAt` στο update «για συνέπεια με το create», αλλάζει σιωπηλά
+ * την ημερομηνία δημοσίευσης κάθε παλιού τεύχους που διορθώνεται.
+ */
+describe('update route', () => {
+  const fs = require('fs')
+  const path = require('path')
+  const src = fs.readFileSync(
+    path.join(process.cwd(), 'app/api/oc/external-newsletters/route.ts'), 'utf8')
+
+  it('υπάρχει PUT', () => {
+    expect(src).toContain('export async function PUT')
+  })
+
+  it('το create βάζει publishedAt, το update ΟΧΙ', () => {
+    const put = src.slice(src.indexOf('export async function PUT'),
+                          src.indexOf('export async function DELETE'))
+    const post = src.slice(src.indexOf('export async function POST'),
+                           src.indexOf('export async function PUT'))
+    expect(post).toContain('publishedAt')
+    expect(put).not.toContain('publishedAt')
   })
 })

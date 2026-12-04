@@ -6,6 +6,8 @@ import { resolveOcAccess } from '@/lib/ocRoles'
 import { canWearSeats } from '@/lib/ocSeatMode'
 import { seatContextOf } from '@/lib/ocSeatServer'
 import { fetchOcOverview } from '@/lib/ocOverview'
+import { fetchStrapiAll } from '@/lib/strapi'
+import { byNewestUndatedLast } from '@/lib/ocApplications'
 import OcShell from '@/components/oc/OcShell'
 import {
   OC_LANDING_COOKIE, OC_HERO_COMPACT_COOKIE, OC_LAST_SEAT_COOKIE,
@@ -39,26 +41,30 @@ export default async function OcPage({ searchParams }: { searchParams: Promise<{
   const initialHeroCompact = cookieStore.get(OC_HERO_COMPACT_COOKIE)?.value === '1'
   const initialSeat = lastSeatRaw && access.seats.includes(lastSeatRaw as any) ? lastSeatRaw : null
 
-  // Applications for Επισκόπηση (pending) and Μέλη → Νέα μέλη (all states)
+  // Applications for Επισκόπηση (pending) and Μέλη → Έγκριση/Απόρριψη Μελών (all states)
   let applications: Array<{ id: string; name: string; state: string; submittedAt: string | null }> = []
   try {
-    const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
-    const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN
-    if (STRAPI_URL && STRAPI_API_TOKEN) {
-      const res = await fetch(
-        `${STRAPI_URL}/api/membership-applications?fields[0]=FirstName&fields[1]=LastName&fields[2]=ApplicationState&fields[3]=SubmittedAt&sort=SubmittedAt:desc&pagination[limit]=100`,
-        { headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` }, cache: 'no-store' }
-      )
-      if (res.ok) {
-        const json = await res.json()
-        applications = (json?.data || []).map((a: any) => ({
-          id: a.documentId,
-          name: `${a.FirstName || ''} ${a.LastName || ''}`.trim(),
-          state: a.ApplicationState || 'submitted',
-          submittedAt: a.SubmittedAt || null,
-        }))
-      }
-    }
+    /**
+     * ΟΛΕΣ οι αιτήσεις, όχι οι πρώτες 100.
+     *
+     * Το `pagination[limit]` το ΚΟΒΕΙ το Strapi στο 100 ό,τι κι αν ζητήσεις
+     * (μετρημένο 4/12/2026 με 200 και 500 — γύρισαν 100). Με 107 αιτήσεις,
+     * επτά δεν έφταναν ποτέ στην οθόνη και ο μετρητής έγραφε «100» σαν να
+     * ήταν το σύνολο. Ο `fetchStrapiAll` σελιδοποιεί — είναι ο κανόνας του
+     * έργου εδώ και καιρό, απλώς δεν τον χρησιμοποιούσε αυτή η διαδρομή.
+     */
+    const json = await fetchStrapiAll(
+      '/membership-applications?fields[0]=FirstName&fields[1]=LastName&fields[2]=ApplicationState&fields[3]=SubmittedAt&sort=SubmittedAt:desc',
+      { next: { revalidate: 0 } } as any
+    )
+    applications = (json?.data || []).map((a: any) => ({
+      id: a.documentId,
+      name: `${a.FirstName || ''} ${a.LastName || ''}`.trim(),
+      state: a.ApplicationState || 'submitted',
+      submittedAt: a.SubmittedAt || null,
+    }))
+    /** Η σειρά φτιάχνεται εδώ: η SQL βάζει τα NULL ΠΡΩΤΑ. Δες lib/ocApplications. */
+    applications.sort(byNewestUndatedLast)
   } catch {
     // OC still renders without application data
   }

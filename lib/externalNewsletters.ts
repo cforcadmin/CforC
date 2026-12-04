@@ -41,6 +41,16 @@ export const NETWORKS: Network[] = [
   { id: 'reset', label: 'RESET!', name: 'Reset! Network' },
 ]
 
+/**
+ * ΠΟΙΟΣ ΓΡΑΦΕΙ ΤΕΥΧΗ ΑΛΛΩΝ ΔΙΚΤΥΩΝ.
+ *
+ * Ζει ΕΔΩ και όχι στη διαδρομή, γιατί το ίδιο σύνολο κρίνεται σε τρία
+ * σημεία: POST, PUT και DELETE. Η Κοινότητα μπήκε στις 4/12/26 — το
+ * γραφείο της είναι τα Μέλη, και από εκεί καταχωρεί.
+ */
+export const EXTERNAL_NEWSLETTER_WRITER_SEATS: string[] =
+  ['comms', 'media', 'admin', 'it', 'community']
+
 const IDS = new Set<string>(NETWORKS.map(n => n.id))
 
 export const isNetworkId = (v: unknown): v is NetworkId => IDS.has(String(v || ''))

@@ -3,7 +3,8 @@ import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth'
 import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
-import { cleanNewsletterUrl, validateExternalNewsletter } from '@/lib/externalNewsletters'
+import { cleanNewsletterUrl, validateExternalNewsletter,
+  EXTERNAL_NEWSLETTER_WRITER_SEATS } from '@/lib/externalNewsletters'
 import { strapiFetch } from '@/lib/strapiFetch'
 
 export const maxDuration = 60
@@ -35,12 +36,6 @@ async function strapi(path: string, method: string = 'GET', data?: any) {
   return { ok: res.ok, status: res.status, json }
 }
 
-/**
- * Ποιος ΓΡΑΦΕΙ: οι τέσσερις θυρίδες που παρακολουθούν τα ξένα δίκτυα.
- * Η ανάγνωση μένει ανοιχτή σε όλο το ΔΣ.
- */
-export const EXTERNAL_NEWSLETTER_WRITER_SEATS: OcSeat[] = ['comms', 'media', 'admin', 'it']
-
 async function authorizeWrite() {
   const store = await cookies()
   const token = store.get('session')?.value
@@ -55,7 +50,7 @@ async function authorizeWrite() {
     access.seats as OcSeat[], seatCookie, store.get(OC_SEAT_MODE_COOKIE)?.value)
   if (!activeSeat || !EXTERNAL_NEWSLETTER_WRITER_SEATS.includes(activeSeat)) {
     return { error: NextResponse.json(
-      { error: 'Μόνο η Επικοινωνία, τα Media, το Admin και το IT καταχωρούν τεύχη άλλων δικτύων' },
+      { error: 'Μόνο η Επικοινωνία, τα Media, η Κοινότητα, το Admin και το IT καταχωρούν τεύχη άλλων δικτύων' },
       { status: 403 }) }
   }
   return { memberId: decoded.memberId, activeSeat }
@@ -135,6 +130,60 @@ export async function POST(request: NextRequest) {
       { status: 502 })
   }
   return NextResponse.json({ ok: true, item: created.json?.data })
+}
+
+/**
+ * ΔΙΟΡΘΩΣΗ ΚΑΤΑΧΩΡΗΜΕΝΟΥ ΤΕΥΧΟΥΣ.
+ *
+ * ΧΩΡΙΣ `publishedAt` — ΕΠΙΤΗΔΕΣ, και το αντίθετο από το create. Μετρημένο
+ * στο ζωντανό Strapi 4/12/2026: το PUT ενημερώνει ΤΗ ΔΗΜΟΣΙΕΥΜΕΝΗ εκδοχή,
+ * οπότε μια νέα σφραγίδα δημοσίευσης δεν προσθέτει τίποτα. Αν δεν το είχα
+ * μετρήσει, η εναλλακτική — ενημέρωση που πάει στο πρόχειρο — θα έδειχνε
+ * «αποθηκεύτηκε» και η οθόνη του μέλους θα κρατούσε τα παλιά.
+ *
+ * Η εικόνα ΔΕΝ αγγίζεται όταν δεν σταλεί καινούργια: ένα σκέτο `undefined`
+ * θα τη διέγραφε σιωπηλά σε κάθε διόρθωση τίτλου.
+ */
+export async function PUT(request: NextRequest) {
+  const gate = await authorizeWrite()
+  if ('error' in gate) return gate.error
+
+  let body: any
+  try { body = await request.json() } catch {
+    return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
+  }
+
+  const docId = String(body?.documentId || '').replace(/[^a-z0-9]/gi, '')
+  if (!docId) return NextResponse.json({ error: 'Λείπει η εγγραφή' }, { status: 400 })
+
+  const draft = {
+    Network: body?.Network,
+    Title: String(body?.Title || '').trim(),
+    Date: String(body?.Date || '').trim(),
+    Url: body?.Url,
+  }
+  const check = validateExternalNewsletter(draft)
+  if (!check.ok) return NextResponse.json({ error: check.errors.join(' · ') }, { status: 400 })
+
+  const imageId = Number(body?.ImageId)
+
+  const updated = await strapi(`/external-newsletters/${docId}`, 'PUT', {
+    Network: draft.Network,
+    Title: draft.Title,
+    Date: draft.Date,
+    Url: cleanNewsletterUrl(String(draft.Url || '')),
+    ...(Number.isFinite(imageId) && imageId > 0 ? { Image: imageId } : {}),
+  })
+
+  if (!updated.ok) {
+    console.error('external-newsletters: update failed', updated.status, updated.json)
+    return NextResponse.json(
+      { error: updated.status === 403
+        ? 'Το διακριτικό του Strapi δεν έχει δικαίωμα update στα external-newsletters'
+        : 'Αποτυχία ενημέρωσης', status: updated.status },
+      { status: 502 })
+  }
+  return NextResponse.json({ ok: true, item: updated.json?.data })
 }
 
 export async function DELETE(request: NextRequest) {
