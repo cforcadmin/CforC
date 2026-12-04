@@ -1,11 +1,11 @@
 /**
- * ΤΟ ΛΕΞΙΛΟΓΙΟ ΤΩΝ ΤΡΙΩΝ ΕΙΔΩΝ ΠΕΡΙΕΧΟΜΕΝΟΥ.
+ * ΤΟ ΛΕΞΙΛΟΓΙΟ ΤΩΝ ΤΕΣΣΑΡΩΝ ΕΙΔΩΝ ΠΕΡΙΕΧΟΜΕΝΟΥ.
  *
  * Τα ονόματα των πεδίων ΔΕΝ είναι δική μας επιλογή: το Strapi έχει `Title`
  * στα Νέα και `title` στα Έργα. Μια «τακτοποίηση» εδώ θα έσπαγε κάθε
  * υπάρχουσα εγγραφή — γι' αυτό υπάρχει τεστ που τα καρφώνει.
  */
-import { CONTENT_TYPES, type ContentTypeKey, slugify, validateContent, articleHtmlFor, toStrapiFields, greekDate, pageChromeHtml, contentRecord } from '@/lib/ocContent'
+import { CONTENT_TYPES, type ContentTypeKey, slugify, validateContent, articleHtmlFor, toStrapiFields, greekDate, pageChromeHtml, cardPreviewHtml, contentRecord, textBodyBlocks } from '@/lib/ocContent'
 
 describe('slugify', () => {
   it('μεταγράφει ελληνικά, αφού πρώτα βγάλει τους τόνους', () => {
@@ -28,23 +28,41 @@ describe('CONTENT_TYPES', () => {
     expect(CONTENT_TYPES.projects.titleField).toBe('title')
     expect(CONTENT_TYPES.projects.slugField).toBe('slug')
     expect(CONTENT_TYPES.entries.path).toBe('project-entries')
+    expect(CONTENT_TYPES.openCalls.path).toBe('open-calls')
+    expect(CONTENT_TYPES.openCalls.titleField).toBe('Title')
+    /* Οι Προσκλήσεις ΔΕΝ έχουν διεύθυνση: δεν αποκτούν ποτέ σελίδα. */
+    expect(CONTENT_TYPES.openCalls.slugField).toBeUndefined()
   })
 
-  it('κάθε είδος ζητά περίληψη — αλλιώς αδειάζουν κάρτα, Google και αναζήτηση', () => {
+  it('κάθε είδος ΜΕ ΣΕΛΙΔΑ ζητά περίληψη — αλλιώς αδειάζουν κάρτα, Google και αναζήτηση', () => {
     for (const key of ['news', 'projects', 'entries'] as const) {
       const ex = CONTENT_TYPES[key].fields.find(f => f.name === 'Excerpt')
       expect(ex?.required).toBe(true)
     }
   })
 
+  /* Η πρόσκληση δεν έχει περίληψη ΚΑΙ σώμα: έχει μόνο σώμα, και η κάρτα
+     δείχνει τις τρεις πρώτες γραμμές του. Δεύτερο πεδίο θα ζητούσε από τη
+     media@ να γράψει το ίδιο πράγμα δύο φορές — και το Strapi δεν έχει καν
+     πεδίο Excerpt εκεί. */
+  it('η πρόσκληση δεν ζητά περίληψη: η περιγραφή ΕΙΝΑΙ η περίληψη', () => {
+    const names = CONTENT_TYPES.openCalls.fields.map(f => f.name)
+    expect(names).not.toContain('Excerpt')
+    expect(CONTENT_TYPES.openCalls.fields.find(f => f.name === 'Description')?.required).toBe(true)
+  })
+
   it('αγγλικά μόνο στα Νέα — αλλού δεν υπάρχει αγγλική προβολή', () => {
     expect(CONTENT_TYPES.news.englishField).toBe(true)
     expect(CONTENT_TYPES.projects.englishField).toBeUndefined()
     expect(CONTENT_TYPES.entries.englishField).toBeUndefined()
+    /* Μετρημένο 4/12/2026 στις 115 πραγματικές προσκλήσεις: EngTitle και
+       EngDescription είναι ΠΑΝΤΟΥ κενά. Πεδίο που δεν συμπληρώνει κανείς
+       είναι θόρυβος στη φόρμα. */
+    expect(CONTENT_TYPES.openCalls.englishField).toBeUndefined()
   })
 
   it('η λίστα δεν κατεβάζει ποτέ Html ή Blocks', () => {
-    for (const key of ['news', 'projects', 'entries'] as const) {
+    for (const key of ['news', 'projects', 'entries', 'openCalls'] as const) {
       expect(CONTENT_TYPES[key].listFields).not.toContain('Html')
       expect(CONTENT_TYPES[key].listFields).not.toContain('Blocks')
     }
@@ -201,6 +219,7 @@ describe('contentRecord — συμφωνία με το σχήμα του Strapi'
     news: 'activity',
     projects: 'project',
     entries: 'project-entry',
+    openCalls: 'open-call',
   }
 
   const requiredOf = (api: string): string[] => {
@@ -217,7 +236,8 @@ describe('contentRecord — συμφωνία με το σχήμα του Strapi'
       if (!f.required) continue
       out[f.name] = f.kind === 'media' ? { mediaId: 7, src: '/uploads/a.jpg' }
         : f.kind === 'date' ? '2026-11-14'
-          : 'κείμενο'
+          : f.kind === 'select' ? (f.options?.[0]?.value ?? 'κείμενο')
+            : 'κείμενο'
     }
     return out
   }
@@ -335,5 +355,127 @@ describe('Το «Έργο» των Καταχωρήσεων', () => {
     const v = validateContent('entries',
       { title: 'Τ', Excerpt: 'Π', project: 'abc123' }, [{ type: 'text', html: '<p>x</p>' }] as any)
     expect(v.ok).toBe(true)
+  })
+})
+
+/**
+ * ΟΙ ΠΡΟΣΚΛΗΣΕΙΣ — ΤΟ ΕΙΔΟΣ ΧΩΡΙΣ ΣΕΛΙΔΑ.
+ *
+ * 4/12/2026: η συλλογή δεν δέχεται τα πεδία του συνθέτη. Μια δοκιμαστική
+ * εγγραφή με `Html` γύρισε ΟΝΟΜΑΣΤΙΚΑ «Invalid key Html» — δεν αγνοείται,
+ * απορρίπτεται ολόκληρη η αποθήκευση. Τα παρακάτω κρατούν τη διαφορά ζωντανή
+ * όταν κάποιος προσθέσει αύριο πέμπτο είδος αντιγράφοντας τα Νέα.
+ */
+describe('openCalls — σκέτο κείμενο, όχι άρθρο', () => {
+  const fs = require('fs') as typeof import('fs')
+  const path = require('path') as typeof import('path')
+
+  const fields = {
+    Title: 'Residency στην Τήνο',
+    Link: 'https://example.org/call',
+    Category: 'Καλλιτεχνικές Προσκλήσεις',
+    Description: 'Πρώτη παράγραφος.\n\nΔεύτερη παράγραφος.',
+    Image: { mediaId: 7, src: '/uploads/a.jpg' },
+    ImageAltText: 'αφίσα',
+  }
+
+  it('ΔΕΝ στέλνει Html, Blocks ή slug — το Strapi τα απορρίπτει ονομαστικά', () => {
+    const record = contentRecord({ key: 'openCalls', fields, blocks: [], isNew: true })
+    expect('Html' in record).toBe(false)
+    expect('HtmlEn' in record).toBe(false)
+    expect('Blocks' in record).toBe(false)
+    expect('Slug' in record).toBe(false)
+    expect('slug' in record).toBe(false)
+  })
+
+  /**
+   * Ο ΠΙΟ ΕΠΙΚΙΝΔΥΝΟΣ ΚΑΝΟΝΑΣ ΤΟΥ ΑΡΧΕΙΟΥ, ΑΝΑΠΟΔΑ.
+   *
+   * Στα Νέα το `Description` δεν ακουμπιέται σε ενημέρωση — το αληθινό σώμα
+   * ζει στο `Html`. Εδώ ΔΕΝ υπάρχει `Html`: αν η ενημέρωση το προσπερνούσε,
+   * η media@ θα διόρθωνε κείμενο, θα έβλεπε «αποθηκεύτηκε», και η κάρτα θα
+   * έδειχνε το παλιό. Αποτυχία που μοιάζει με επιτυχία.
+   */
+  it('το σώμα γράφεται ΚΑΙ στην ενημέρωση, αλλιώς η διόρθωση χάνεται σιωπηλά', () => {
+    const record = contentRecord({ key: 'openCalls', fields, blocks: [], isNew: false })
+    expect(record.Description).toEqual([
+      { type: 'paragraph', children: [{ type: 'text', text: 'Πρώτη παράγραφος.' }] },
+      { type: 'paragraph', children: [{ type: 'text', text: 'Δεύτερη παράγραφος.' }] },
+    ])
+  })
+
+  it('η περιγραφή δεν φεύγει ποτέ ως συμβολοσειρά — το πεδίο είναι blocks', () => {
+    const record = contentRecord({ key: 'openCalls', fields, blocks: [], isNew: true })
+    expect(Array.isArray(record.Description)).toBe(true)
+  })
+
+  /** Το enumeration δεν συγχωρεί: οτιδήποτε εκτός λίστας γυρίζει 400. */
+  it('οι κατηγορίες είναι ΑΚΡΙΒΩΣ το enum του schema.json', () => {
+    const file = path.join(process.cwd(),
+      'StrapiDBforCforC/src/api/open-call/content-types/open-call/schema.json')
+    const schema = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const fromSchema: string[] = schema.attributes.Category.enum
+    const fromCode = CONTENT_TYPES.openCalls.fields
+      .find(f => f.name === 'Category')?.options?.map(o => o.value)
+    expect(fromCode).toEqual(fromSchema)
+  })
+
+  it('χωρίς μπλοκ ο έλεγχος περνά — ο συνθέτης δεν υπάρχει εδώ', () => {
+    expect(validateContent('openCalls', fields, []).ok).toBe(true)
+  })
+
+  it('ονομάζει το πεδίο που λείπει, όπως και τα άλλα είδη', () => {
+    const v = validateContent('openCalls', { ...fields, Link: '' }, [])
+    expect(v.ok).toBe(false)
+    expect(v.errors.join(' ')).toContain('Σύνδεσμος')
+  })
+})
+
+describe('textBodyBlocks', () => {
+  it('ο γύρος κειμένου είναι συμμετρικός με το extractTextFromBlocks', () => {
+    const blocks = textBodyBlocks('Μία.\n\nΔύο.')
+    expect(blocks.map(b => (b as any).children[0].text)).toEqual(['Μία.', 'Δύο.'])
+  })
+
+  it('κενό σώμα δεν αφήνει το υποχρεωτικό πεδίο άδειο', () => {
+    expect(textBodyBlocks('', 'Ο τίτλος')[0].children[0].text).toBe('Ο τίτλος')
+  })
+})
+
+describe('cardPreviewHtml', () => {
+  const fields = {
+    Title: 'Residency στην Τήνο',
+    Link: 'https://example.org/call',
+    Category: 'Καλλιτεχνικές Προσκλήσεις',
+    Description: 'Η περιγραφή.',
+    Deadline: '2026-12-04',
+    ImageAltText: 'αφίσα',
+  }
+
+  it('κόβει τίτλο στις 2 και περιγραφή στις 3 γραμμές, όπως η αληθινή κάρτα', () => {
+    const html = cardPreviewHtml('openCalls', fields)
+    expect(html).toContain('-webkit-line-clamp:2')
+    expect(html).toContain('-webkit-line-clamp:3')
+  })
+
+  /** Ο ίδιος κανόνας με το greekDate: το Date() θα γύριζε την προηγούμενη. */
+  it('κρατά τη μέρα που γράφτηκε, ό,τι ζώνη κι αν έχει το μηχάνημα', () => {
+    expect(cardPreviewHtml('openCalls', fields)).toContain('4/12/2026')
+  })
+
+  it('χωρίς προθεσμία η κάρτα λέει «Ανοιχτή», όχι κενό πλακίδιο', () => {
+    const html = cardPreviewHtml('openCalls', { ...fields, Deadline: '' })
+    expect(html).toContain('Ανοιχτή')
+  })
+
+  /** Ο σύνδεσμος ΕΙΝΑΙ ο προορισμός της κάρτας — η απουσία του δεν σιωπά. */
+  it('λέει πού οδηγεί η κάρτα, και φωνάζει όταν λείπει', () => {
+    expect(cardPreviewHtml('openCalls', fields)).toContain('https://example.org/call')
+    expect(cardPreviewHtml('openCalls', { ...fields, Link: '' })).toContain('λείπει ο σύνδεσμος')
+  })
+
+  it('ξεφεύγει ό,τι γράφει ο συντάκτης', () => {
+    const html = cardPreviewHtml('openCalls', { ...fields, Title: '<script>x</script>' })
+    expect(html).not.toContain('<script>')
   })
 })

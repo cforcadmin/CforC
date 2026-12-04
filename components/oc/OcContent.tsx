@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePreviewPane, OcPreviewPane, previewTrack } from './OcPreviewPane'
 import { BlockEditor, PreviewFrame, ImageField, PositionRail, CONTROL, CARD, EYEBROW, type EditorBlock } from '@/components/oc/OcCampaigns'
 import { CONTENT_TYPES, type ContentTypeKey, type ContentField } from '@/lib/ocContent'
+import { extractTextFromBlocks } from '@/lib/renderBlocks'
 import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
 
 /**
@@ -30,7 +31,7 @@ interface Meta {
 type Notice = { kind: 'ok' | 'err'; text: string } | null
 type SortKey = 'recent' | 'oldest' | 'title'
 
-const TABS: ContentTypeKey[] = ['news', 'projects', 'entries']
+const TABS: ContentTypeKey[] = ['news', 'projects', 'entries', 'openCalls']
 
 /** Πόσα δείχνει η λίστα πριν ζητηθούν κι άλλα */
 const PAGE = 5
@@ -251,6 +252,13 @@ export default function OcContent() {
           /* Το Strapi γυρίζει ολόκληρη τη συνδεδεμένη εγγραφή· η οθόνη
              κρατά μόνο το αναγνωριστικό, που είναι και η τιμή του μενού. */
           fields[f.name] = (v && typeof v === 'object' ? (v as any).documentId : v) ?? ''
+        } else if (t.plainBody && f.name === t.bodyField) {
+          /* Το σώμα γυρίζει από το Strapi ως πίνακας παραγράφων, αλλά η
+             οθόνη το δείχνει σε πλαίσιο κειμένου: χωρίς ισοπέδωση γράφει
+             «[object Object]». Ο γύρος είναι συμμετρικός — το
+             extractTextFromBlocks ενώνει με κενή γραμμή, το textBodyBlocks
+             ξανασπάει στην ίδια. */
+          fields[f.name] = extractTextFromBlocks(v)
         } else fields[f.name] = v ?? ''
       }
 
@@ -258,7 +266,7 @@ export default function OcContent() {
 
       /* ΣΥΜΒΑΤΟΤΗΤΑ: ό,τι γράφτηκε πριν από αυτή την οθόνη δεν έχει μπλοκ.
          Ανοίγει με άδειο συνθέτη και μια σημείωση, αντί να σβήσει ό,τι υπάρχει. */
-      if (!blocks.length) {
+      if (!blocks.length && !t.plainBody) {
         setNotice({ kind: 'ok', text:
           `${t.forms.demonstrative} γράφτηκε στο Strapi, όχι εδώ — το κείμενό του δεν έχει μπλοκ. `
           + 'Όσο ο συνθέτης μένει άδειος, η σελίδα συνεχίζει να δείχνει το παλιό κείμενο.' })
@@ -382,6 +390,10 @@ export default function OcContent() {
               </div>
             </section>
 
+            {/* Η πρόσκληση δεν έχει σελίδα να δείξει μπλοκ: ό,τι γραφόταν εδώ
+                θα κατέληγε κομμένο σε τρεις γραμμές κειμένου στην κάρτα. Το
+                σώμα της είναι το πεδίο «Περιγραφή» παραπάνω. */}
+            {!t.plainBody && (
             <section className="space-y-4 min-w-0">
               <BlockEditor
                 blocks={draft.blocks}
@@ -401,6 +413,7 @@ export default function OcContent() {
                 </p>
               </div>
             </section>
+            )}
           </div>
 
           <PositionRail count={draft.blocks.length} cursor={cursor}

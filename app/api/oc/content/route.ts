@@ -10,7 +10,7 @@ import {
 import { toPageSkin } from '@/lib/pageSkin'
 import {
   CONTENT_TYPES, type ContentTypeKey, type ContentType, validateContent, articleHtmlFor,
-  pageChromeHtml, contentRecord,
+  pageChromeHtml, cardPreviewHtml, contentRecord,
 } from '@/lib/ocContent'
 import { strapiFetch } from '@/lib/strapiFetch'
 
@@ -173,8 +173,9 @@ async function createWithWitness(t: ContentType, record: Record<string, any>) {
   } catch (err) {
     if (!(err instanceof StrapiUnreachable)) throw err
 
-    const slug = String(record[t.slugField] || '')
-    const found = slug ? await landedAlready(t, slug) : null
+    const field = witnessFieldOf(t)
+    const value = String(record[field] || '')
+    const found = value ? await landedAlready(t, field, value) : null
     if (found === true) return { ok: true, status: 200, json: { data: null } }
     if (found === null) throw err   // δεν απαντά ούτε στην ερώτηση — σταματάμε
 
@@ -190,12 +191,25 @@ async function createWithWitness(t: ContentType, record: Record<string, any>) {
   }
 }
 
+/**
+ * ΜΕ ΤΙ ΑΝΑΓΝΩΡΙΖΕΤΑΙ ΜΙΑ ΕΓΓΡΑΦΗ ΠΟΥ ΙΣΩΣ ΠΡΟΛΑΒΕ ΝΑ ΓΡΑΦΤΕΙ.
+ *
+ * Το slug είναι το καθαρό κλειδί — μοναδικό και υπολογισμένο. Οι Προσκλήσεις
+ * όμως δεν έχουν slug, και χωρίς μάρτυρα η επανάληψη μετά από σιωπή του
+ * Strapi θα γεννούσε ΔΙΠΛΗ εγγραφή. Ο τίτλος είναι ο επόμενος καλύτερος: δύο
+ * προσκλήσεις με ίδιο ακριβώς τίτλο μέσα στο παράθυρο μιας αποτυχίας είναι
+ * πολύ λιγότερο πιθανές από μια σιωπηλή διπλοεγγραφή.
+ */
+const witnessFieldOf = (t: ContentType): string => t.slugField || t.titleField
+
 /** true = υπάρχει · false = δεν υπάρχει · null = δεν μπορέσαμε να δούμε */
-async function landedAlready(t: ContentType, slug: string): Promise<boolean | null> {
+async function landedAlready(
+  t: ContentType, field: string, value: string,
+): Promise<boolean | null> {
   try {
     const r = await strapi(
-      `/${t.path}?filters[${t.slugField}][$eq]=${encodeURIComponent(slug)}`
-      + `&fields[0]=${t.slugField}&pagination[limit]=1&status=draft`)
+      `/${t.path}?filters[${field}][$eq]=${encodeURIComponent(value)}`
+      + `&fields[0]=${field}&pagination[limit]=1&status=draft`)
     if (!r.ok || !Array.isArray(r.json?.data)) return null
     return r.json.data.length > 0
   } catch { return null }
@@ -294,6 +308,14 @@ export async function POST(request: NextRequest) {
      * το «η προεπισκόπηση δείχνει άλλο από το δημοσιευμένο».
      */
     if (action === 'preview') {
+      /* Η πρόσκληση δεν αποκτά ποτέ σελίδα: η κάρτα ΕΙΝΑΙ το προϊόν, και
+         μετά ο αναγνώστης φεύγει έξω. Προεπισκόπηση «άρθρου» εδώ θα έδειχνε
+         κάτι που δεν υπάρχει πουθενά. */
+      if (t.plainBody) {
+        return NextResponse.json({
+          html: previewDocument(cardPreviewHtml(key, body?.fields || {}), body?.theme === 'dark'),
+        })
+      }
       const article = articleHtmlFor({
         title: String(body?.fields?.[t.titleField] || ''),
         blocks, headerStyle: body?.headerStyle, annotate: body?.annotate !== false,

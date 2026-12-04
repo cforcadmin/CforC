@@ -4,19 +4,32 @@ import {
 import { toPageSkin } from '@/lib/pageSkin'
 
 /**
- * ΤΑ ΤΡΙΑ ΕΙΔΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΤΟΥ SITE — ΔΗΛΩΜΕΝΑ ΜΙΑ ΦΟΡΑ.
+ * ΤΑ ΤΕΣΣΕΡΑ ΕΙΔΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΤΟΥ SITE — ΔΗΛΩΜΕΝΑ ΜΙΑ ΦΟΡΑ.
  *
- * Νέα, Έργα και Καταχωρήσεις έχουν διαφορετικά πεδία, διαφορετικά ονόματα
- * πεδίων (άλλα κεφαλαία, άλλα πεζά) και διαφορετικές διαδρομές στο Strapi.
- * Αν αυτό γραφόταν τρεις φορές — μία στη διαδρομή, μία στην οθόνη, μία στη
- * σελίδα — θα απέκλιναν στην πρώτη αλλαγή.
+ * Νέα, Έργα, Καταχωρήσεις και Προσκλήσεις έχουν διαφορετικά πεδία,
+ * διαφορετικά ονόματα πεδίων (άλλα κεφαλαία, άλλα πεζά) και διαφορετικές
+ * διαδρομές στο Strapi. Αν αυτό γραφόταν τρεις φορές — μία στη διαδρομή, μία
+ * στην οθόνη, μία στη σελίδα — θα απέκλιναν στην πρώτη αλλαγή.
  *
  * ΤΑ ΟΝΟΜΑΤΑ ΔΕΝ ΤΑ ΔΙΑΛΕΞΑ ΕΓΩ. Το Strapi έχει `Title` στα Νέα και `title`
  * στα Έργα, `Slug` και `slug`. Αντιγράφονται ΟΠΩΣ ΕΙΝΑΙ: μια «τακτοποίηση»
  * εδώ θα έσπαγε κάθε υπάρχουσα εγγραφή.
+ *
+ * ΟΙ ΠΡΟΣΚΛΗΣΕΙΣ ΔΕΝ ΕΙΝΑΙ ΑΡΘΡΑ, ΚΑΙ ΓΙ' ΑΥΤΟ ΔΕΝ ΕΧΟΥΝ ΣΥΝΘΕΤΗ.
+ *
+ * Μια πρόσκληση δεν αποκτά ποτέ σελίδα στο site: η κάρτα της ανοίγει τον
+ * ΞΕΝΟ σύνδεσμο (`OpenCallsContent.tsx`, ολόκληρη η κάρτα είναι `<a
+ * href={call.Link} target="_blank">`). Άρα ό,τι γραφόταν με μπλοκ —
+ * επικεφαλίδες, εικόνες, κουμπιά — δεν θα το έβλεπε ΚΑΝΕΙΣ: η κάρτα δείχνει
+ * `extractTextFromBlocks(Description)` σε τρεις κομμένες γραμμές.
+ *
+ * Μετρημένο στις 4/12/2026 πάνω στις 115 πραγματικές προσκλήσεις: το
+ * `Description` είναι ΜΙΑ παράγραφος απλής πρόζας, και τα `EngTitle` /
+ * `EngDescription` είναι ΠΑΝΤΟΥ κενά. Το σχήμα δεν δέχεται καν τα πεδία του
+ * συνθέτη — μια δοκιμαστική εγγραφή γύρισε «Invalid key Html».
  */
 
-export type ContentTypeKey = 'news' | 'projects' | 'entries'
+export type ContentTypeKey = 'news' | 'projects' | 'entries' | 'openCalls'
 
 export interface ContentField {
   name: string
@@ -76,7 +89,19 @@ export interface ContentType {
    */
   bodyField: string
   titleField: string
-  slugField: string
+  /** Λείπει όπου η συλλογή δεν έχει διεύθυνση — οι Προσκλήσεις δεν έχουν σελίδα */
+  slugField?: string
+  /**
+   * ΤΟ ΣΩΜΑ ΕΙΝΑΙ ΣΚΕΤΟ ΚΕΙΜΕΝΟ, ΟΧΙ ΜΠΛΟΚ.
+   *
+   * Αλλάζει τρία πράγματα μαζί, και πρέπει να αλλάζουν μαζί: η οθόνη δεν
+   * δείχνει συνθέτη, ο έλεγχος δεν απαιτεί μπλοκ, και το `bodyField`
+   * γράφεται ΚΑΙ ΣΤΗΝ ΕΝΗΜΕΡΩΣΗ. Το τελευταίο είναι το επικίνδυνο: στα Νέα
+   * το παλιό πεδίο δεν ακουμπιέται σε ενημέρωση, γιατί το αληθινό σώμα ζει
+   * στο `Html`. Εδώ ΔΕΝ υπάρχει `Html` — αν η ενημέρωση το προσπερνούσε, η
+   * διόρθωση κειμένου θα «αποθηκευόταν» χωρίς να αλλάζει τίποτα.
+   */
+  plainBody?: boolean
   engTitleField?: string
   englishField?: boolean
   sort: string
@@ -201,6 +226,50 @@ export const CONTENT_TYPES: Record<ContentTypeKey, ContentType> = {
       { name: 'slug', label: 'Διεύθυνση (slug)', kind: 'text', hint: 'Κενό = από τον τίτλο.' },
     ],
   },
+
+  openCalls: {
+    label: 'Προσκλήσεις',
+    singular: 'πρόσκληση',
+    forms: {
+      genitive: 'πρόσκλησης', nominative: 'Η πρόσκληση',
+      demonstrative: 'Αυτή η πρόσκληση', none: 'Καμία πρόσκληση',
+    },
+    path: 'open-calls',
+    bodyField: 'Description',
+    titleField: 'Title',
+    plainBody: true,
+    /* Οι προθεσμίες λείπουν από τις μισές προσκλήσεις (μετρημένο: οι τρεις
+       πιο πρόσφατες έχουν `Deadline: null`), οπότε ταξινόμηση κατά Deadline
+       θα έκρυβε τη χθεσινή καταχώριση στο τέλος. Η σειρά είναι «ό,τι μπήκε
+       τελευταίο, πρώτο» — αυτό ψάχνει όποιος μόλις έγραψε κάτι. */
+    sort: 'createdAt:desc',
+    listFields: ['Title', 'Deadline', 'Category', 'Link'],
+    filterField: { name: 'Category', label: 'Κατηγορία' },
+    fields: [
+      { name: 'Title', label: 'Τίτλος', kind: 'text', required: true },
+      { name: 'Link', label: 'Σύνδεσμος πρόσκλησης', kind: 'text', required: true,
+        hint: 'ΟΛΗ η κάρτα ανοίγει αυτή τη διεύθυνση, σε νέα καρτέλα. Είναι ο προορισμός, όχι ένα κουμπί μέσα σε σελίδα μας.' },
+      { name: 'Deadline', label: 'Προθεσμία', kind: 'date',
+        hint: 'Κενό = η κάρτα γράφει «Ανοιχτή». Η προθεσμία χωρίζει τα «Τρέχοντα» από τα «Προηγούμενα».' },
+      { name: 'Category', label: 'Κατηγορία', kind: 'select', required: true,
+        /* ΑΚΡΙΒΩΣ οι έξι τιμές του enum στο schema.json. Οτιδήποτε άλλο
+           γυρίζει 400 — είναι enumeration, όχι ελεύθερο κείμενο. */
+        options: [
+          { value: 'Δικτύωση & Συνέδρια', label: 'Δικτύωση & Συνέδρια' },
+          { value: 'Εκπαίδευση & Κατάρτιση', label: 'Εκπαίδευση & Κατάρτιση' },
+          { value: 'Καλλιτεχνικές Προσκλήσεις', label: 'Καλλιτεχνικές Προσκλήσεις' },
+          { value: 'Χρηματοδοτήσεις & Επιχορηγήσεις', label: 'Χρηματοδοτήσεις & Επιχορηγήσεις' },
+          { value: 'Ψηφιακός Μετασχηματισμός', label: 'Ψηφιακός Μετασχηματισμός' },
+          { value: 'Θέσεις εργασίας', label: 'Θέσεις εργασίας' },
+        ],
+        hint: 'Γίνεται φίλτρο στη σελίδα των μελών.' },
+      { name: 'Description', label: 'Περιγραφή', kind: 'textarea', required: true,
+        hint: 'Η κάρτα δείχνει τις ΤΡΕΙΣ πρώτες γραμμές. Ό,τι ακολουθεί το διαβάζει μόνο η αναζήτηση — το υπόλοιπο ζει στον σύνδεσμο.' },
+      { name: 'Image', label: 'Εικόνα κάρτας', kind: 'media', required: true },
+      { name: 'ImageAltText', label: 'Περιγραφή εικόνας (alt)', kind: 'text', required: true,
+        hint: 'Τη διαβάζει ο αναγνώστης οθόνης. Υποχρεωτική ήδη στο Strapi.' },
+    ],
+  },
 }
 
 /** Ελληνικά → λατινικά, για διευθύνσεις που διαβάζονται και κολλιούνται */
@@ -263,6 +332,19 @@ export function contentRecord(opts: {
   const t = CONTENT_TYPES[opts.key]
   const fields = opts.fields || {}
   const title = String(fields[t.titleField] || '').trim()
+
+  /* ΣΚΕΤΟ ΚΕΙΜΕΝΟ: ούτε Html, ούτε Blocks, ούτε slug — η συλλογή δεν έχει
+     τέτοια πεδία και τα απορρίπτει ονομαστικά («Invalid key Html»). Και το
+     σώμα γράφεται ΠΑΝΤΑ, όχι μόνο στη δημιουργία: εδώ είναι το μοναδικό
+     κείμενο της εγγραφής, άρα μια ενημέρωση που το προσπερνά σημαίνει
+     διόρθωση που εξαφανίζεται σιωπηλά. */
+  if (t.plainBody) {
+    return {
+      ...toStrapiFields(opts.key, fields),
+      [t.bodyField]: textBodyBlocks(String(fields[t.bodyField] || ''), title),
+    }
+  }
+
   const html = articleHtmlFor({ title, blocks: opts.blocks, headerStyle: opts.headerStyle })
   const htmlEn = t.englishField && opts.blocksEn?.length
     ? articleHtmlFor({
@@ -273,7 +355,9 @@ export function contentRecord(opts: {
 
   return {
     ...toStrapiFields(opts.key, fields),
-    [t.slugField]: String(fields[t.slugField] || '').trim() || slugify(title),
+    ...(t.slugField
+      ? { [t.slugField]: String(fields[t.slugField] || '').trim() || slugify(title) }
+      : {}),
     Blocks: {
       blocks: opts.blocks,
       ...(htmlEn ? { blocksEn: opts.blocksEn } : {}),
@@ -304,6 +388,19 @@ export function contentRecord(opts: {
  * Η μορφή είναι αυτή που θέλει ο τύπος `blocks` του Strapi: κόμβοι
  * παραγράφου με παιδιά κειμένου.
  */
+/**
+ * ΣΚΕΤΟ ΚΕΙΜΕΝΟ → ΠΑΡΑΓΡΑΦΟΙ ΤΟΥ STRAPI.
+ *
+ * Το `Description` των Προσκλήσεων είναι τύπου `blocks` και υποχρεωτικό: μια
+ * συμβολοσειρά γυρίζει 400. Οι κενές γραμμές πέφτουν, ώστε δύο Enter να μην
+ * γεννούν άδεια παράγραφο στην κάρτα.
+ */
+export function textBodyBlocks(text: string, fallback = ''): Array<Record<string, any>> {
+  const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean)
+  if (!lines.length) lines.push(String(fallback || '').trim() || '—')
+  return lines.map(line => ({ type: 'paragraph', children: [{ type: 'text', text: line }] }))
+}
+
 export function legacyBodyBlocks(blocks: Block[], fallback: string): Array<Record<string, any>> {
   const text = renderCampaignText(visibleBlocks(blocks))
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
@@ -331,7 +428,9 @@ export function validateContent(
       : (v === undefined || v === null || String(v).trim() === '')
     if (empty) errors.push(`Λείπει: ${f.label}`)
   }
-  if (!blocks.length) errors.push('Το άρθρο δεν έχει περιεχόμενο')
+  /* Οι Προσκλήσεις δεν έχουν συνθέτη: το σώμα τους είναι το υποχρεωτικό
+     πεδίο «Περιγραφή» παραπάνω, και το έχει ήδη ελέγξει ο βρόχος. */
+  if (!t.plainBody && !blocks.length) errors.push('Το άρθρο δεν έχει περιεχόμενο')
 
   return { ok: errors.length === 0, errors }
 }
@@ -360,6 +459,10 @@ export function toStrapiFields(
   for (const [name, value] of Object.entries(fields)) {
     const f = byName.get(name)
     if (!f) continue
+    /* ΤΟ ΣΩΜΑ ΔΕΝ ΠΕΡΝΑ ΑΠΟ ΕΔΩ. Στο Strapi είναι τύπου `blocks` και θέλει
+       πίνακα παραγράφων· σκέτη συμβολοσειρά γυρίζει 400. Το γράφει ο
+       `contentRecord`, στη μορφή που περιμένει η συλλογή. */
+    if (name === CONTENT_TYPES[key].bodyField) continue
     if (f.kind === 'media') {
       const id = value?.mediaId
       if (!Number.isInteger(id)) continue
@@ -442,6 +545,94 @@ export function pageChromeHtml(key: ContentTypeKey, fields: Record<string, any>)
   <div style="font-family:Arial,Helvetica,sans-serif;font-size:30px;line-height:1.2;font-weight:bold;color:#2D2D2D;">${title}</div>
 </div>
 <div style="padding:22px 32px 4px 32px;display:flex;flex-wrap:wrap;gap:8px;">${pills.join('')}</div>${image}`
+}
+
+/**
+ * Η ΚΑΡΤΑ ΤΗΣ ΠΡΟΣΚΛΗΣΗΣ — Η ΜΟΝΗ ΟΨΗ ΠΟΥ ΥΠΑΡΧΕΙ.
+ *
+ * Μια πρόσκληση δεν έχει σελίδα: η κάρτα είναι ΟΛΟ το προϊόν, και από εκεί
+ * ο αναγνώστης φεύγει στον ξένο σύνδεσμο. Άρα η προεπισκόπηση δεν δείχνει
+ * «την κορυφή ενός άρθρου» — δείχνει την κάρτα, στο ΠΛΑΤΟΣ της κάρτας.
+ *
+ * Το πλάτος και το κόψιμο δεν είναι διακόσμηση: η περιγραφή κόβεται στις
+ * ΤΡΕΙΣ γραμμές (`line-clamp-3` στο OpenCallsContent) και ο τίτλος στις δύο.
+ * Χωρίς αυτά, ο συντάκτης γράφει έξι γραμμές και δεν μαθαίνει ποτέ ότι οι
+ * τρεις χάνονται.
+ *
+ * Αντιγράφει μεγέθη και χρώματα από το `OpenCallsContent.tsx`· δεν ΕΙΝΑΙ η
+ * κάρτα, γιατί εκείνη είναι React με Tailwind και δεν τρέχει εδώ μέσα.
+ */
+export function cardPreviewHtml(key: ContentTypeKey, fields: Record<string, any>): string {
+  const t = CONTENT_TYPES[key]
+  const esc = (v: any) => String(v ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  const mediaField = t.fields.find(f => f.kind === 'media')
+  const shot = mediaField ? fields[mediaField.name] : null
+  const src = shot?.src ? mediaUrl(String(shot.src)) : ''
+  const alt = esc(fields.ImageAltText || fields[t.titleField] || '')
+
+  /* Η κάρτα γράφει «4/12/2026», όχι «4 Δεκεμβρίου». Τα μέρη διαβάζονται
+     αυτούσια από τη συμβολοσειρά: το `new Date('2026-12-04')` είναι μεσάνυχτα
+     UTC και σε μηχάνημα πίσω από το UTC γυρίζει την ΠΡΟΗΓΟΥΜΕΝΗ μέρα. */
+  const m = String(fields.Deadline || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  const deadline = m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : 'Ανοιχτή'
+
+  const clamp = (n: number) =>
+    `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden;`
+
+  /* Η άδεια θέση δεν παίρνει το χρώμα του φόντου της σελίδας: στο ανοιχτό
+     θέμα το `--cfc-tint` ΕΙΝΑΙ το φόντο, οπότε η κορυφή της κάρτας
+     εξαφανιζόταν και το χαρτί έμοιαζε κομμένο. Διακεκομμένο περίγραμμα το
+     διαβάζει ως κενή υποδοχή, και στα δύο θέματα. */
+  const image = src
+    ? `<img src="${esc(src)}" alt="${alt}" style="display:block;width:100%;height:190px;object-fit:cover;">`
+    : `<div style="height:190px;margin:12px 12px 0 12px;border-radius:14px;`
+      + `border:1px dashed var(--cfc-hairline,#E0D8D0);display:flex;`
+      + `align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;`
+      + `font-size:13px;color:var(--cfc-ink-muted,#8A8A8A);">χωρίς εικόνα</div>`
+
+  /* Το πλακίδιο ΑΚΟΛΟΥΘΕΙ ΤΟ ΘΕΜΑ, όπως η αληθινή κάρτα (`bg-coral/10
+     dark:bg-coral/20`, `text-charcoal dark:text-gray-100`). Σταθερό ανοιχτό
+     κοραλί με σκούρα γράμματα θα έδειχνε στο σκοτεινό θέμα άλλο πράγμα από
+     αυτό που βλέπει το μέλος. Το rgba συνθέτει πάνω στην επιφάνεια της
+     κάρτας, όποια κι αν είναι. */
+  const category = fields.Category
+    ? `<span style="display:inline-block;font-size:12px;padding:4px 12px;border-radius:999px;`
+      + `background-color:rgba(255,139,106,.16);color:var(--cfc-ink,#2D2D2D);`
+      + `border:1px solid var(--cfc-ink,#2D2D2D);">${esc(fields.Category)}</span>`
+    : ''
+
+  /* Ποτέ κομμένο κείμενο χωρίς αποσιωπητικά — ο κανόνας της διεπαφής. */
+  const link = String(fields.Link || '')
+  const shownLink = link.length > 58 ? `${link.slice(0, 58)}…` : link
+
+  return `<div style="padding:28px 24px;display:flex;justify-content:center;">
+  <div style="width:360px;max-width:100%;font-family:Arial,Helvetica,sans-serif;
+    background-color:var(--cfc-surface,#FFFFFF);border-radius:24px;overflow:hidden;
+    box-shadow:0 1px 3px rgba(0,0,0,.12);">
+    ${image}
+    <div style="padding:20px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <span style="display:inline-block;font-size:12px;padding:4px 12px;border-radius:999px;
+          background-color:var(--cfc-invert-bg,#2D2D2D);color:var(--cfc-invert-fg,#FFFFFF);
+          font-weight:500;">${esc(deadline)}</span>${category}
+      </div>
+      <div style="font-size:18px;line-height:1.35;font-weight:bold;margin-bottom:8px;
+        color:var(--cfc-ink,#2D2D2D);${clamp(2)}">${esc(fields[t.titleField] || '(χωρίς τίτλο)')}</div>
+      <div style="font-size:14px;line-height:1.5;color:var(--cfc-ink-soft,#5A5A5A);
+        ${clamp(3)}">${esc(fields[t.bodyField] || '')}</div>
+      <div style="text-align:right;padding-top:10px;font-size:18px;
+        color:var(--cfc-ink-muted,#8A8A8A);">→</div>
+    </div>
+  </div>
+</div>
+<p style="margin:0 24px 24px;font-family:Arial,Helvetica,sans-serif;font-size:12px;
+  line-height:1.5;color:var(--cfc-ink-muted,#8A8A8A);text-align:center;">
+  Ολόκληρη η κάρτα ανοίγει ${link
+    ? `<span style="color:var(--cfc-ink-soft,#5A5A5A);">${esc(shownLink)}</span>`
+    : '<strong>— λείπει ο σύνδεσμος —</strong>'} σε νέα καρτέλα.
+</p>`
 }
 
 /**
