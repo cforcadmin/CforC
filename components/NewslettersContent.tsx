@@ -11,7 +11,6 @@ import { useNavMode } from '@/components/nav/useNavMode'
 import { isMembersIssue } from '@/lib/newsletterAudiences'
 import { NETWORKS } from '@/lib/externalNewsletters'
 import PillTabs from '@/components/shared/PillTabs'
-import { glassTabCls } from '@/components/shared/controlTokens'
 
 /** Κάρτα αρχείου — δικό μας τεύχος ή ξένος σύνδεσμος, ίδια μορφή. */
 interface ArchiveItem {
@@ -264,10 +263,30 @@ export default function NewslettersContent() {
       label="Δίκτυο"
       active={activeNetwork}
       onChange={setActiveNetwork}
-      itemCls={glassTabCls}
+      track
       items={[
         { id: 'cforc', label: 'CforC', notranslate: true },
         ...NETWORKS.map(n => ({ id: n.id, label: n.label, title: n.name, notranslate: true })),
+      ]}
+    />
+  )
+
+  /** Ίδιο ζευγάρι με το OC: έτος και δίκτυο, καθένα σε δική του αυλάκα.
+   *  ΔΥΟ tablist και όχι ένα: διαλέγουν ΑΛΛΟ πράγμα το καθένα, και ένα
+   *  κοινό `role="tablist"` θα έλεγε στον αναγνώστη οθόνης ότι οι 11
+   *  καρτέλες είναι εναλλακτικές μεταξύ τους — ενώ το «2024» και το
+   *  «ENCC» ισχύουν ΜΑΖΙ. Το σύνορο το κάνει πλέον το γυαλί της αυλάκας
+   *  και όχι ένα «|», που σε στενή οθόνη έπεφτε μόνο του σε άλλη γραμμή
+   *  — εκεί ακριβώς που χρειαζόταν (απόφαση 4/12/2026, πρόταση «Αύλακες»). */
+  const yearTabs = (
+    <PillTabs
+      label="Έτος"
+      active={activeYear}
+      onChange={setActiveYear}
+      track
+      items={[
+        { id: 'all', label: 'Όλα' },
+        ...years.map(y => ({ id: String(y), label: y, notranslate: true })),
       ]}
     />
   )
@@ -374,7 +393,10 @@ export default function NewslettersContent() {
 
         {!loading && !error && (
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            {netTabs}
+            <div className="flex flex-wrap items-center gap-3">
+              {yearTabs}
+              {netTabs}
+            </div>
             <ViewToggle view={viewMode} onViewChange={setViewMode} />
           </div>
         )}

@@ -5,7 +5,6 @@ import { NETWORKS, networkOf, cleanNewsletterUrl, validateExternalNewsletter } f
 import PillTabs from '@/components/shared/PillTabs'
 import OcCollapseHeader from '@/components/oc/OcCollapseHeader'
 import { CARD, FIELD } from '@/components/oc/OcCampaigns'
-import { glassTabCls } from '@/components/shared/controlTokens'
 
 /**
  * Τεύχη ΑΛΛΩΝ δικτύων — καταχώρηση με το χέρι από το OC.
@@ -231,12 +230,15 @@ export default function OcExternalNewsletters({ canWrite = true }: { canWrite?: 
 
   const listPane = (
     <>
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      {/* Έτος και δίκτυο ισχύουν ΜΑΖΙ: καθένα σε δική του αυλάκα, ώστε να
+          φαίνεται ότι είναι δύο επιλογές και όχι μία αντιφατική. Η ίδια
+          φόρμα με τον διακόπτη «Προβολή & διόρθωση / Νέα καταχώρηση» λίγο
+          πιο πάνω — μία γλώσσα σε ολόκληρη την ενότητα. */}
+      <div className="flex flex-wrap items-center gap-3 mb-5">
         <PillTabs label="Έτος" items={yearTabs} active={activeYear}
-          onChange={setActiveYear} itemCls={glassTabCls} />
-        <span aria-hidden="true" className="px-1 text-gray-300 dark:text-gray-600 select-none">|</span>
+          onChange={setActiveYear} track />
         <PillTabs label="Δίκτυο" items={networkTabs} active={activeNetwork}
-          onChange={setActiveNetwork} itemCls={glassTabCls} />
+          onChange={setActiveNetwork} track />
       </div>
 
       {loading && <p className="text-sm text-gray-500 dark:text-gray-400">Φόρτωση…</p>}
