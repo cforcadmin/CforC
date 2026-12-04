@@ -219,7 +219,7 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
     downloadCsv(
       buildCsv(applications, [
         { header: 'Ονοματεπώνυμο', value: a => a.name || '' },
-        { header: 'Ημ. υποβολής', value: a => (a.submittedAt || '').slice(0, 10) },
+        { header: 'Ημ. υποβολής', value: a => (a.submittedAt ? formatDate(a.submittedAt) : '') },
         { header: 'Κατάσταση', value: a => (APP_STATE_LABELS[a.state] || APP_STATE_LABELS.submitted).label },
       ]),
       datedFilename('CforC-αιτήσεις-μελών'),
