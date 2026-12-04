@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
+import { Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
@@ -22,6 +23,28 @@ import { unwrapHardBreaks, cleanPastedHtml, joinBrokenLines } from '@/lib/pasteC
  * Καμία επιλογή γραμματοσειράς, μεγέθους ή χρώματος — αυτά ανήκουν στο
  * πρότυπο, όχι στον συντάκτη.
  */
+
+/**
+ * ΜΙΑ ΣΥΝΤΟΜΕΥΣΗ ΑΝΑΙΡΕΣΗΣ ΓΙΑ ΤΑ ΔΥΟ ΜΗΧΑΝΗΜΑΤΑ.
+ *
+ * Το ProseMirror δένει `Mod-z`, που σε Mac σημαίνει ⌘ και ΜΟΝΟ ⌘. Η
+ * αναίρεση της δομής (useBlockHistory) δέχεται και τα δύο, οπότε χωρίς αυτό
+ * το Ctrl+Z θα δούλευε παντού ΕΚΤΟΣ μέσα στο κείμενο σε Mac: νεκρό πλήκτρο
+ * ακριβώς εκεί που ο συντάκτης το χρειάζεται πιο συχνά, και η σημείωση
+ * «Ctrl+Z σε Mac και PC» θα ήταν ψέμα.
+ *
+ * Σε Windows το `Ctrl-z` ΕΙΝΑΙ ήδη το `Mod-z` — η προσθήκη δεν αλλάζει
+ * τίποτα εκεί.
+ */
+const CtrlUndoToo = Extension.create({
+  name: 'ctrlUndoToo',
+  addKeyboardShortcuts() {
+    return {
+      'Ctrl-z': () => this.editor.commands.undo(),
+      'Ctrl-Shift-z': () => this.editor.commands.redo(),
+    }
+  },
+})
 
 const btnBase = 'px-2 py-1 rounded-lg text-sm transition-colors flex items-center justify-center min-w-[31px] h-8'
 const active = 'bg-coral text-white dark:bg-coral-light'
@@ -56,6 +79,7 @@ export default function CampaignRichText({ value, onChange, placeholder }: {
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Link.configure({ openOnClick: false, autolink: false }),
       Placeholder.configure({ placeholder: placeholder || 'Γράψε εδώ…' }),
+      CtrlUndoToo,
     ],
     content: value || '',
     editorProps: {

@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import CampaignRichText from './CampaignRichText'
+import { useBlockHistory, type BlockHistory } from './useBlockHistory'
 import { OC_COMPOSE_REPLY, firstNameOf, replySubject, type ComposeReplyDetail } from '@/lib/ocComposeReply'
 import { moveUp, moveDown, moveToBottom, moveGroupTo, mergePaletteOrder, movePaletteChip } from '@/lib/blockOrder'
 import { PREVIEW_DESKTOP_WIDTH, fileSizeLabel, BLOCK_ALIGNS, ALIGN_LABELS, type TextAlign } from '@/lib/campaignBlocks'
@@ -162,6 +163,12 @@ export default function OcCampaigns({ desk }: { desk: string }) {
 
   const [subject, setSubject] = useState('')
   const [blocks, setBlocks] = useState<Block[]>([])
+  /**
+   * Η αναίρεση ζει ΕΔΩ, όχι μέσα στον συνθέτη: μόνο ο γονιός ξέρει πότε
+   * ανοίγει ΑΛΛΟ γράμμα — και τότε το ιστορικό πρέπει να μηδενίσει.
+   * Αναίρεση που σε γυρνά μέσα στο προηγούμενο γράμμα είναι απώλεια.
+   */
+  const history = useBlockHistory(blocks, setBlocks)
   const [selection, setSelection] = useState<Selection>({})
   const [cc, setCc] = useState<string[]>([])
   const [footerStyle, setFooterStyle] = useState('signature')
@@ -624,7 +631,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
     setKind('message')
     setTab('compose')
     setEditingId(null); setEditingSubject('')
-    setBlocks(next)
+    setBlocks(next); history.reset()
     setSubject(replySubject(quoted))
     setSelection({ external: [d.email] })
     setCc([])
@@ -644,7 +651,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
   /** Καθαρή σύνθεση — και αποδέσμευση από το προσχέδιο που ήταν ανοιχτό */
   const newMessage = () => {
     setEditingId(null); setEditingSubject('')
-    setSubject(''); setBlocks([]); setSelection({}); setCc([]); setPreview(''); setAudiences([])
+    setSubject(''); setBlocks([]); history.reset(); setSelection({}); setCc([]); setPreview(''); setAudiences([])
   }
 
   /**
@@ -673,7 +680,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
   })
   const restore = (b: Bench | undefined) => {
     setSubject(b?.subject ?? '')
-    setBlocks(b?.blocks ?? [])
+    setBlocks(b?.blocks ?? []); history.reset()
     setSelection(b?.selection ?? {})
     setCc(b?.cc ?? [])
     setFooterStyle(b?.footerStyle ?? 'signature')
@@ -722,7 +729,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
       setEditingId(c.documentId || id)
       setEditingSubject(String(c.Subject || ''))
       setSubject(String(c.Subject || ''))
-      setBlocks(Array.isArray(c.Blocks) ? c.Blocks : [])
+      setBlocks(Array.isArray(c.Blocks) ? c.Blocks : []); history.reset()
       setCc(Array.isArray(c.Cc) ? c.Cc : [])
       setKind(opened)
       setAudiences(Array.isArray(c.Groups) ? c.Groups : [])
@@ -990,7 +997,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
             </div>
 
             {meta && (
-              <BlockEditor blocks={blocks} setBlocks={setBlocks} meta={meta} kind={kind}
+              <BlockEditor blocks={blocks} setBlocks={history.set} meta={meta} kind={kind} history={history}
                 onReveal={i => setGoTo(g => ({ i, n: (g?.n ?? 0) + 1 }))} />
             )}
 
@@ -1067,6 +1074,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
           <OcPreviewPane pane={pane} withLeftHandle
             empty="Γράψε θέμα και πρόσθεσε ένα μπλοκ"
             caption="Έτσι θα φτάσει. Το email είναι πάντα φωτεινό, ανεξάρτητα από το θέμα του OC."
+            history={history}
             actions={
                 <button
                   type="button"
@@ -1606,8 +1614,14 @@ function AlignIcon({ align }: { align: TextAlign }) {
   )
 }
 
-export function BlockEditor({ blocks, setBlocks, meta, kind, onReveal }: {
+export function BlockEditor({ blocks, setBlocks, meta, kind, onReveal, history }: {
   blocks: Block[]; setBlocks: (b: Block[]) => void; meta: Meta
+  /**
+   * Αναίρεση της ΔΟΜΗΣ. Προαιρετικό: χωρίς αυτό ο συνθέτης δουλεύει όπως
+   * πάντα, απλώς δεν δείχνει τα δύο βελάκια. Το κρατά ο ΓΟΝΙΟΣ, γιατί
+   * εκείνος ξέρει πότε φορτώνεται ΑΛΛΟ γράμμα και το ιστορικό μηδενίζει.
+   */
+  history?: BlockHistory<EditorBlock>
   /**
    * Τα έτοιμα σχέδια διαφέρουν: του μηνύματος δεν ταιριάζουν σε newsletter.
    * Το 'page' είναι περιεχόμενο του site — εκεί δεν υπάρχει παραλήπτης, άρα
@@ -1623,6 +1637,20 @@ export function BlockEditor({ blocks, setBlocks, meta, kind, onReveal }: {
   const [dragOver, setDragOver] = useState<number | null>(null)
   /** Το σύρσιμο έρχεται από την παλέτα — δηλαδή ΠΡΟΣΘΕΤΕΙ, δεν μεταφέρει */
   const [adding, setAdding] = useState(false)
+
+  /**
+   * Μετά από άλμα στο ιστορικό, η πολλαπλή επιλογή δείχνει ΑΛΛΑ μπλοκ: είναι
+   * δείκτες θέσης, και οι θέσεις μόλις άλλαξαν.
+   *
+   * Συνδρομή, όχι κλήση μέσα στο κουμπί: τα κουμπιά στέκονται στην
+   * προεπισκόπηση και η συντόμευση ζει στο hook — κανένα από τα δύο δεν
+   * περνά από εδώ. Αν το καθάρισμα κρεμόταν από το κλικ, η αναίρεση με το
+   * πληκτρολόγιο θα άφηνε την επιλογή να δείχνει λάθος μπλοκ.
+   */
+  useEffect(() => history?.subscribe(() => {
+    setSelected([])
+    setPickerAt(null)
+  }), [history])
 
   /** Το `to` είναι θέση ΠΡΙΝ από το μπλοκ i· το blocks.length σημαίνει «στο τέλος» */
   const over = (e: React.DragEvent, i: number) => {

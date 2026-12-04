@@ -5,6 +5,7 @@ import {
   usePreviewSize, PV_MIN_W, PV_MIN_H, PV_EDGE_GAP, PV_STICKY_TOP, PV_BASE_TRACK,
   type PreviewSize,
 } from './usePreviewSize'
+import type { BlockHistory } from './useBlockHistory'
 
 /**
  * Η ΠΡΟΕΠΙΣΚΟΠΗΣΗ — ΜΙΑ ΦΟΡΑ, ΓΙΑ ΟΛΕΣ ΤΙΣ ΟΘΟΝΕΣ.
@@ -211,11 +212,44 @@ const GRIP = 'rounded-full bg-coral/40 group-hover:bg-coral group-focus-visible:
  * φαίνονται, δεν υπάρχουν. Κρύβονται στη μονόστηλη διάταξη, όπου το πλάτος
  * το ορίζει η οθόνη.
  */
+/**
+ * ΑΝΑΙΡΕΣΗ — ΣΤΗΝ ΚΟΡΥΦΗ ΤΗΣ ΠΡΟΕΠΙΣΚΟΠΗΣΗΣ, ΟΧΙ ΣΤΟΝ ΣΥΝΘΕΤΗ.
+ *
+ * Εδώ βλέπεις τη ζημιά, άρα εδώ απλώνεις το χέρι να τη γυρίσεις πίσω. Στην
+ * κεφαλίδα του συνθέτη τα κουμπιά ήταν σωστά και μακριά από το μάτι που
+ * μόλις είδε κάτι να χάνεται.
+ *
+ * Ζει ΕΔΩ και όχι στον BlockEditor ώστε οι δύο οθόνες —email και περιεχόμενο
+ * του site— να μην κρατούν δύο αντίγραφα του ίδιου ζεύγους κουμπιών.
+ */
+export function UndoRedo({ history }: { history: BlockHistory<any> }) {
+  return (
+    <div className="flex items-center gap-1 min-w-0" role="group" aria-label="Αναίρεση">
+      <button type="button" onClick={history.undo} disabled={!history.canUndo}
+        title="Αναίρεση της τελευταίας αλλαγής στα στοιχεία — Ctrl+Z σε Mac και PC. Το κείμενο μέσα σε πλαίσιο αναιρείται χωριστά, όσο γράφεις μέσα του."
+        aria-label="Αναίρεση"
+        className="w-8 h-8 shrink-0 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">↺</button>
+      <button type="button" onClick={history.redo} disabled={!history.canRedo}
+        title="Επανάληψη — Ctrl+Shift+Z σε Mac και PC" aria-label="Επανάληψη"
+        className="w-8 h-8 shrink-0 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">↻</button>
+      {/* Και τα δύο μηχανήματα, με σύμβολα: ⌘ για Mac, ⌃ για Ctrl. Το `|`
+          χωρίζει αναίρεση από επανάληψη, η `/` το ένα πληκτρολόγιο από το
+          άλλο. Τα σύμβολα δεν μεταφράζονται ΠΟΤΕ — εξ ου το notranslate.
+          Οι τίτλοι από κάτω τα λένε και ΟΛΟΓΡΑΦΩΣ, για όποιον δεν ξέρει το ⌃. */}
+      <span className="text-[10px] leading-tight text-gray-500 dark:text-gray-400 notranslate whitespace-nowrap">
+        ⌘/⌃Z<span className="mx-1 opacity-50">|</span>⌘⇧Z/⌃⇧Z
+      </span>
+    </div>
+  )
+}
+
 export function OcPreviewPane({
-  pane, title = 'ΠΡΟΕΠΙΣΚΟΠΗΣΗ', actions, caption, empty, children, withLeftHandle, after,
+  pane, title = 'ΠΡΟΕΠΙΣΚΟΠΗΣΗ', actions, caption, empty, children, withLeftHandle, after, history,
 }: {
   pane: PreviewPane
   title?: string
+  /** Με ιστορικό, η κεφαλίδα αποκτά τα δύο βελάκια στο ΚΕΝΤΡΟ της */
+  history?: BlockHistory<any>
   /** Κουμπιά στην κεφαλίδα — π.χ. αντιγραφή */
   actions?: ReactNode
   caption?: ReactNode
@@ -240,8 +274,16 @@ export function OcPreviewPane({
     <aside ref={asideRef as React.Ref<HTMLElement>} className="relative md:sticky min-w-0 space-y-4"
       style={{ top: PV_STICKY_TOP, ...(twoCol && pv.w ? { width: pv.w } : {}) }}>
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-5 sm:p-6 border border-gray-200 dark:border-gray-600">
+        {/* ΤΡΙΑ ΣΤΟΙΧΕΙΑ ΣΕ ΜΙΑ ΓΡΑΜΜΗ, με το justify-between να τα μοιράζει:
+            τίτλος — αναίρεση — ενέργειες. Χωρίς ιστορικό μένουν δύο και η
+            κεφαλίδα είναι ΑΚΡΙΒΩΣ ό,τι ήταν πριν.
+
+            ΟΧΙ grid με αυθαίρετες στήλες: το `grid-cols-[auto_1fr_auto]` δεν
+            παράχθηκε ποτέ σε CSS, οπότε έμενε σκέτο `grid` — μία στήλη και
+            τα τρία στοιχεία στοιβαγμένα το ένα κάτω από το άλλο. */}
         <div className="flex items-center justify-between gap-3 mb-3">
           <h3 className="text-xs font-bold tracking-wider text-gray-600 dark:text-gray-400">{title}</h3>
+          {history && <UndoRedo history={history} />}
           {actions}
         </div>
         {children ?? (

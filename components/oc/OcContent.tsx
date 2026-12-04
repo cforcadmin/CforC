@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePreviewPane, OcPreviewPane, previewTrack } from './OcPreviewPane'
 import { BlockEditor, PreviewFrame, ImageField, PositionRail, CONTROL, CARD, EYEBROW, type EditorBlock } from '@/components/oc/OcCampaigns'
+import { useBlockHistory } from './useBlockHistory'
 import { CONTENT_TYPES, type ContentTypeKey, type ContentField } from '@/lib/ocContent'
 import { extractTextFromBlocks } from '@/lib/renderBlocks'
 import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
@@ -58,6 +59,17 @@ export default function OcContent() {
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [draft, setDraft] = useState<Draft | null>(null)
+  /**
+   * Ίδια αναίρεση με τον συνθέτη email — ο BlockEditor είναι ο ΙΔΙΟΣ.
+   *
+   * Εδώ τα μπλοκ δεν έχουν δικό τους useState: ζουν μέσα στο `draft`. Γι'
+   * αυτό το hook ΤΥΛΙΓΕΙ ένα ζεύγος (τιμή, εφαρμογή) αντί να κατέχει
+   * κατάσταση — αλλιώς θα χρειαζόταν αναδιάρθρωση της μίας από τις δύο
+   * οθόνες για μια προσθήκη.
+   */
+  const applyBlocks = useCallback(
+    (b: EditorBlock[]) => setDraft(d => (d ? { ...d, blocks: b } : d)), [])
+  const history = useBlockHistory<EditorBlock>(draft?.blocks ?? [], applyBlocks)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [preview, setPreview] = useState('')
@@ -222,7 +234,7 @@ export default function OcContent() {
    */
   const toggleComposer = () => {
     setNotice(null)
-    if (draft) { setDraft(null); setPreview(''); return }
+    if (draft) { setDraft(null); history.reset(); setPreview(''); return }
     setDraft(emptyDraft()); setPreview('')
   }
 
@@ -263,6 +275,7 @@ export default function OcContent() {
       }
 
       setDraft({ id, fields, blocks, headerStyle: stored.headerStyle === 'coral' ? 'coral' : 'none' })
+      history.reset()
 
       /* ΣΥΜΒΑΤΟΤΗΤΑ: ό,τι γράφτηκε πριν από αυτή την οθόνη δεν έχει μπλοκ.
          Ανοίγει με άδειο συνθέτη και μια σημείωση, αντί να σβήσει ό,τι υπάρχει. */
@@ -319,7 +332,7 @@ export default function OcContent() {
         <div className={TRACK} role="tablist">
           {TABS.map(k => (
             <button key={k} type="button" role="tab" aria-selected={type === k}
-              onClick={() => { setType(k); setDraft(null); setNotice(null) }}
+              onClick={() => { setType(k); setDraft(null); history.reset(); setNotice(null) }}
               className={trackTabCls(type === k)}>
               {CONTENT_TYPES[k].label}
             </button>
@@ -397,7 +410,8 @@ export default function OcContent() {
             <section className="space-y-4 min-w-0">
               <BlockEditor
                 blocks={draft.blocks}
-                setBlocks={b => setDraft(d => d ? { ...d, blocks: b } : d)}
+                setBlocks={history.set}
+                history={history}
                 meta={meta as any}
                 kind="page"
                 onReveal={i => { setCursor(i); setGoTo(g => ({ i, n: (g?.n ?? 0) + 1 })) }}
@@ -423,6 +437,7 @@ export default function OcContent() {
               pane={pane} withLeftHandle
               empty="Συμπλήρωσε τίτλο και πρόσθεσε ένα μπλοκ"
               caption="Έτσι θα φαίνεται στο site. Το δημοσιευμένο άρθρο ακολουθεί το θέμα του ΕΠΙΣΚΕΠΤΗ — εδώ δείχνει το δικό σου."
+              history={history}
               actions={
                 <button type="button" onClick={copyHtml} disabled={!preview}
                   title="Αντιγράφει το HTML του άρθρου όπως φαίνεται"
@@ -446,7 +461,7 @@ export default function OcContent() {
                     className="flex-1 px-5 min-h-11 rounded-full bg-coral text-white text-sm font-bold hover:bg-coral-dark disabled:opacity-40">
                     {busy ? 'Αποθήκευση…' : draft.id ? 'Αποθήκευση' : `Δημοσίευση ${t.forms.genitive}`}
                   </button>
-                  <button type="button" onClick={() => { setDraft(null); setNotice(null) }}
+                  <button type="button" onClick={() => { setDraft(null); history.reset(); setNotice(null) }}
                     className={`${CONTROL} font-semibold`}>
                     Κλείσιμο
                   </button>
