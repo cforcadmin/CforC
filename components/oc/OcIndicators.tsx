@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
 
 /**
  * ΔΕΙΚΤΕΣ — «Πλαίσιο παρακολούθησης και αξιολόγησης έργου και αντικτύπου».
@@ -128,11 +129,10 @@ export default function OcIndicators() {
               Πλαίσιο παρακολούθησης και αξιολόγησης έργου και αντικτύπου
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-full bg-gray-50 dark:bg-gray-700/50 p-1">
+          <div className={TRACK}>
             {years.map(y => (
               <button key={y} type="button" onClick={() => setYear(y)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium notranslate ${y === year
-                  ? 'bg-coral text-white' : 'text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                className={`notranslate ${trackTabCls(y === year)}`}>
                 {y}
               </button>
             ))}

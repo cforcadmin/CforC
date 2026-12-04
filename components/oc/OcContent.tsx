@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePreviewPane, OcPreviewPane, previewTrack } from './OcPreviewPane'
 import { BlockEditor, PreviewFrame, ImageField, PositionRail, CONTROL, CARD, EYEBROW, type EditorBlock } from '@/components/oc/OcCampaigns'
 import { CONTENT_TYPES, type ContentTypeKey, type ContentField } from '@/lib/ocContent'
+import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
 
 /**
  * ΤΟ ΠΕΡΙΕΧΟΜΕΝΟ ΤΟΥ SITE, ΓΡΑΜΜΕΝΟ ΕΔΩ — Νέα, Έργα, Καταχωρήσεις.
@@ -307,13 +308,11 @@ export default function OcContent() {
           με κοραλί το ενεργό. Τα χειριστήρια του OC είναι ένα λεξιλόγιο —
           δεν αποκτά κάθε οθόνη δικό της. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 p-1 rounded-full glass-control" role="tablist">
+        <div className={TRACK} role="tablist">
           {TABS.map(k => (
             <button key={k} type="button" role="tab" aria-selected={type === k}
               onClick={() => { setType(k); setDraft(null); setNotice(null) }}
-              className={`px-4 min-h-11 rounded-full text-sm font-semibold transition-colors ${
-                type === k ? 'bg-coral text-charcoal' : 'text-gray-600 dark:text-gray-300'
-              }`}>
+              className={trackTabCls(type === k)}>
               {CONTENT_TYPES[k].label}
             </button>
           ))}

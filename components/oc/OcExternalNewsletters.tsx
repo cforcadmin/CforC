@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NETWORKS, networkOf, cleanNewsletterUrl, validateExternalNewsletter } from '@/lib/externalNewsletters'
 import PillTabs from '@/components/shared/PillTabs'
+import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
 import OcCollapseHeader from '@/components/oc/OcCollapseHeader'
 import { CARD, FIELD } from '@/components/oc/OcCampaigns'
 
@@ -368,10 +369,8 @@ export default function OcExternalNewsletters({ canWrite = true }: { canWrite?: 
     </>
   )
 
-  const switchCls = (on: boolean) =>
-    `min-h-10 px-4 rounded-full text-sm font-bold transition-colors ${
-      on ? 'bg-charcoal dark:bg-gray-100 text-white dark:text-gray-900'
-         : 'text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'}`
+  /** Ίδια αυλάκα με τα φίλτρα από κάτω — ένα λεξιλόγιο σε όλο το OC */
+  const switchCls = trackTabCls
 
   /**
    * Η ΔΙΟΡΘΩΣΗ ΕΙΝΑΙ ΜΕΡΟΣ ΤΗΣ «ΠΡΟΒΟΛΗΣ & ΔΙΟΡΘΩΣΗΣ», ΟΧΙ ΝΕΑ ΚΑΤΑΧΩΡΗΣΗ.
@@ -399,8 +398,7 @@ export default function OcExternalNewsletters({ canWrite = true }: { canWrite?: 
           </p>
 
           {canWrite && (
-            <div className="inline-flex items-center gap-1 p-1 mb-5 rounded-full bg-gray-50 dark:bg-gray-900/40"
-              role="tablist" aria-label="Τι κάνω εδώ">
+            <div className={`${TRACK} mb-5`} role="tablist" aria-label="Τι κάνω εδώ">
               <button type="button" role="tab" aria-selected={onView}
                 onClick={() => { clearForm(); setPane('list') }} className={switchCls(onView)}>
                 Προβολή & διόρθωση

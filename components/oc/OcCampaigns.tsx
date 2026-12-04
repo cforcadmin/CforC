@@ -11,7 +11,7 @@ import { usePreviewPane, OcPreviewPane } from './OcPreviewPane'
 import { canNewsletterFrom, bulkLabel } from '@/components/oc/ocPrefs'
 import type { NewsletterFooter } from '@/lib/campaignBlocks'
 import { extractEmails, emailCandidates, normaliseEmail, isValidEmail, looksLikeEmailList } from '@/lib/emailList'
-import { CONTROL } from '@/components/shared/controlTokens'
+import { CONTROL, TRACK, trackTabCls } from '@/components/shared/controlTokens'
 
 /**
  * Αποστολή email — το γραφείο αποστολής της κάθε έδρας.
@@ -778,14 +778,14 @@ export default function OcCampaigns({ desk }: { desk: string }) {
         {/* Τρεις καρτέλες, όχι δύο: τα προσχέδια κρύβονταν μέσα στις
             «Αποστολές» και έπρεπε να το μαντέψει κανείς. Χωριστός μετρητής
             σε καθεμία, ώστε να φαίνεται αμέσως τι σε περιμένει. */}
-        <div className="flex gap-1 p-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600" role="tablist">
+        <div className={TRACK} role="tablist">
           {([
             { id: 'compose', label: 'Νέο μήνυμα', n: 0 },
             { id: 'drafts', label: 'Προσχέδια', n: draftCount },
             { id: 'queue', label: 'Αποστολές', n: sentCount },
           ] as const).map(t => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-              className={`px-4 min-h-11 rounded-full text-sm font-semibold ${tab === t.id ? 'bg-coral text-charcoal' : 'text-gray-600 dark:text-gray-300'}`}>
+              className={trackTabCls(tab === t.id)}>
               {t.label}{t.n ? ` (${t.n})` : ''}
             </button>
           ))}
@@ -800,15 +800,14 @@ export default function OcCampaigns({ desk }: { desk: string }) {
 
       {tab === 'compose' && canNewsletter && (
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex gap-1 p-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600" role="tablist">
+          <div className={TRACK} role="tablist">
             {([
               { id: 'message', label: 'Μήνυμα' },
               { id: 'newsletter', label: BULK },
             ] as const).map(k => (
               <button key={k.id} type="button" role="tab" aria-selected={kind === k.id}
                 onClick={() => switchKind(k.id)}
-                className={`px-4 min-h-11 rounded-full text-sm font-semibold ${
-                  kind === k.id ? 'bg-coral text-charcoal' : 'text-gray-600 dark:text-gray-300'}`}>
+                className={trackTabCls(kind === k.id)}>
                 {k.label}
               </button>
             ))}
@@ -3422,12 +3421,11 @@ function QueueView({ campaigns, onChanged, onEdit, onDuplicate, mode, bulk }: {
     <div className="grid gap-4">
       {/* Και οι δύο καρτέλες έχουν αρχείο — αλλιώς ό,τι αρχειοθετείς από τα
           Προσχέδια δεν ξαναβρίσκεται από τα Προσχέδια. */}
-      <div className="flex gap-1 p-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 self-start" role="tablist">
+      <div className={`${TRACK} self-start`} role="tablist">
         {([['active', `${mode === 'drafts' ? 'Σε εξέλιξη' : 'Απεσταλμένα'} ${activeCount || ''}`],
            ['archived', `Αρχείο ${archivedCount || ''}`]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={box === k} onClick={() => setBox(k)}
-            className={`px-4 min-h-11 rounded-full text-sm font-semibold ${
-              box === k ? 'bg-coral text-charcoal' : 'text-gray-600 dark:text-gray-300'}`}>
+            className={trackTabCls(box === k)}>
             {label}
           </button>
         ))}
