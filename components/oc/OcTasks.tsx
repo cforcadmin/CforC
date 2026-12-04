@@ -2,6 +2,7 @@
 
 import { useColumnWidths } from '@/components/oc/useColumnWidths'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { OC_FIELD } from '@/components/shared/controlTokens'
 
 /**
  * ΠΙΝΑΚΑΣ ΕΚΚΡΕΜΟΤΗΤΩΝ — η λίστα του Slack, μέσα στο OC.
@@ -540,7 +541,7 @@ export default function OcTasks({ canEdit = true, lockedBoard, embedded = false,
 
 // ─── Φόρμα ───────────────────────────────────────────────────────────────
 
-const inputCls = 'w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-base text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-coral'
+const inputCls = OC_FIELD
 const labelCls = 'block text-sm font-bold text-gray-600 dark:text-gray-300 mb-1'
 
 function TaskForm({ task, boardId, scope, holders, members, onClose, onSaved }: {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { OC_FIELD_SM } from '@/components/shared/controlTokens'
 
 /**
  * Ταμείο — popup από το πλακίδιο της Επισκόπησης.
@@ -85,7 +86,7 @@ export default function OcTreasuryPopup({ canEdit, onClose, onSaved }: {
     }
   }
 
-  const inputCls = 'w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-coral'
+  const inputCls = OC_FIELD_SM
   const labelCls = 'block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1'
 
   return (

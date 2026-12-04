@@ -12,10 +12,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { EMAIL_CHANGE_REQUEST_SOURCES } from '@/lib/memberEmailChangeOptions'
 import { SUBSCRIPTION_FEE } from '@/lib/subscriptionOwed'
+import { OC_FIELD_SM } from '@/components/shared/controlTokens'
 
 const CARD = 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-6 sm:p-8 border border-gray-200 dark:border-gray-600'
 const EYEBROW = 'text-xs font-bold tracking-wider text-gray-600 dark:text-gray-400'
-const INPUT = 'w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-coral'
+const INPUT = OC_FIELD_SM
 const BTN = 'rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed'
 
 type StepState = 'done' | 'failed' | 'skipped' | 'unchanged'

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { notifyFinanceChanged } from '@/lib/ocFinanceEvents'
 import OcExpenseIntake from '@/components/oc/OcExpenseIntake'
 import { detectStatementMonths, formatMonthEl } from '@/lib/bankStatement'
+import { OC_FIELD_XS } from '@/components/shared/controlTokens'
 
 /**
  * ΑΝΑΦΟΡΑ ΕΣΟΔΩΝ/ΕΞΟΔΩΝ — μία μηνιαία επικόλληση τράπεζας, δύο ενότητες:
@@ -69,7 +70,7 @@ const KIND_LABEL: Record<IntakeRow['kind'], string> = {
   unknown: '—',
 }
 
-const inputCls = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-xs text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-coral'
+const inputCls = OC_FIELD_XS
 
 export default function OcBankIntake({ canIssue, canManual = false, members, onIssued }: {
   canIssue: boolean

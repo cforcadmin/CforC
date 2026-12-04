@@ -8,6 +8,7 @@ import { buildCsv, downloadCsv, datedFilename } from '@/lib/csv'
 import { useColumnWidths } from '@/components/oc/useColumnWidths'
 import OcCsvPicker from '@/components/oc/OcCsvPicker'
 import OcEventEditor from '@/components/oc/OcEventEditor'
+import { OC_EXPORT_BTN } from '@/components/shared/controlTokens'
 
 /**
  * ΔΡΑΣΕΙΣ — πλήρους πλάτους στην Επισκόπηση.
@@ -240,7 +241,7 @@ export default function OcEvents({ canEdit = false }: { canEdit?: boolean }) {
                         <span className="flex items-center gap-2">
                           <button type="button" onClick={() => setExporting(e)} disabled={regs.length === 0}
                             title="Κατέβασε τις ορατές στήλες σε CSV"
-                            className="text-xs font-bold px-3 py-1.5 rounded-full border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:border-coral disabled:opacity-40">
+                            className={`${OC_EXPORT_BTN} disabled:opacity-40`}>
                             Εξαγωγή CSV
                           </button>
                           {hasCustom && (

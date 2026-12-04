@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { notifyFinanceChanged } from '@/lib/ocFinanceEvents'
 import { detectStatementMonths, formatMonthEl } from '@/lib/bankStatement'
 import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
+import { OC_FIELD_XS } from '@/components/shared/controlTokens'
 
 /**
  * Β. ΕΞΟΔΑ — παραστατικά του μήνα από το Drive → λίστα ελέγχου.
@@ -65,7 +66,7 @@ interface RowState {
   showAll: boolean
 }
 
-const inputCls = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-xs text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-coral'
+const inputCls = OC_FIELD_XS
 const lockedCls = 'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 cursor-not-allowed'
 const labelCls = 'block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-0.5'
 

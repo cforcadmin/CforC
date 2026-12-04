@@ -13,7 +13,7 @@ import OcComms from '@/components/oc/OcComms'
 import OcExternalNewsletters from '@/components/oc/OcExternalNewsletters'
 import OcCollapseHeader from '@/components/oc/OcCollapseHeader'
 import { buildCsv, downloadCsv, datedFilename } from '@/lib/csv'
-import { CONTROL } from '@/components/shared/controlTokens'
+import { OC_EXPORT_BTN } from '@/components/shared/controlTokens'
 import { EXTERNAL_NEWSLETTER_WRITER_SEATS } from '@/lib/externalNewsletters'
 import OcContent from '@/components/oc/OcContent'
 import OcAdmin from '@/components/oc/OcAdmin'
@@ -662,7 +662,9 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
                       και BOM, αλλιώς το ελληνικό Excel σπάει τα ονόματα.
                       Η ημερομηνία βγαίνει ΙSO: σε φύλλο ταξινομείται σωστά,
                       ενώ το «04/12/2026» γίνεται κείμενο ή λάθος μήνας. */}
-                  <button type="button" onClick={exportApplications} className={`${CONTROL} font-bold`}>
+                  <button type="button" onClick={exportApplications}
+                    title="Κατέβασε όλες τις αιτήσεις σε CSV"
+                    className={OC_EXPORT_BTN}>
                     Εξαγωγή CSV ({applications.length})
                   </button>
                 </div>

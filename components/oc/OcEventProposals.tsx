@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { grDate } from '@/lib/events'
 import { buildCsv, downloadCsv, datedFilename } from '@/lib/csv'
 import OcCsvPicker from '@/components/oc/OcCsvPicker'
+import { OC_EXPORT_BTN } from '@/components/shared/controlTokens'
 
 /**
  * ΠΡΟΤΑΣΕΙΣ ΔΡΑΣΕΩΝ — πλήρους πλάτους στην Επισκόπηση.
@@ -165,7 +166,7 @@ export default function OcEventProposals() {
         {!loading && rows.length > 0 && (
           <button type="button" onClick={() => setExportOpen(true)}
             title="Κατέβασε τις προτάσεις του φίλτρου σε CSV"
-            className="ml-auto text-xs font-bold px-3 py-1.5 rounded-full border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:border-coral">
+            className={`ml-auto ${OC_EXPORT_BTN}`}>
             Εξαγωγή CSV
           </button>
         )}
