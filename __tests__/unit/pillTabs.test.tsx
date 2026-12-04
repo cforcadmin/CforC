@@ -13,6 +13,7 @@ import '@testing-library/jest-dom'
 // `fireEvent` και όχι `user-event`: δεν προστίθεται πακέτο για ένα κλικ.
 import { render, screen, fireEvent } from '@testing-library/react'
 import PillTabs, { pillCls } from '@/components/shared/PillTabs'
+import { trackTabCls, trackTabClsSm } from '@/components/shared/controlTokens'
 
 const ITEMS = [
   { id: 'all', label: 'Όλα' },
@@ -95,6 +96,20 @@ describe('PillTabs', () => {
         itemCls={() => 'δικό-μου'} />)
       expect(screen.getByRole('tab', { name: 'Όλα' })).toHaveClass('δικό-μου')
       expect(screen.getByRole('tab', { name: 'Όλα' })).not.toHaveClass('glass-track-item')
+    })
+
+    /**
+     * Δύο μεγέθη, ΜΙΑ αυλάκα. Αν κάποιος «ενοποιήσει» τα μεγέθη, η σειρά των
+     * Εργασιών ξαναγίνεται ανομοιόμορφη — και κανένα τεστ δεν θα το έλεγε.
+     */
+    it('το πυκνό μέγεθος αλλάζει ΜΟΝΟ το ύψος της καρτέλας', () => {
+      expect(trackTabCls(false)).toContain('min-h-9')
+      expect(trackTabClsSm(false)).toContain('min-h-7')
+      for (const cls of [trackTabCls, trackTabClsSm]) {
+        expect(cls(false)).toContain('glass-track-item')
+        expect(cls(true)).toContain('glass-control-on')
+        expect(cls(false)).not.toContain('glass-control-on')
+      }
     })
 
     it('η αυλάκα δεν αλλάζει τίποτα από όσα ακούγονται', () => {

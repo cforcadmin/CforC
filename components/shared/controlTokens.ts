@@ -30,9 +30,28 @@ export const glassTabCls = (selected: boolean) =>
  */
 export const TRACK = 'inline-flex flex-wrap items-center gap-1 p-1 rounded-full glass-track'
 
-/** Καρτέλα ΜΕΣΑ σε αυλάκα — χωρίς δικό της γυαλί, 36px ώστε αυλάκα+περιθώριο = 44px */
+/** Καρτέλα ΜΕΣΑ σε αυλάκα — χωρίς δικό της γυαλί. 36px καρτέλα + 2×4px
+ *  περιθώριο + 2×1px περίγραμμα = 46px συνολικά. */
 export const trackTabCls = (selected: boolean) =>
   `inline-flex items-center min-h-9 px-3.5 rounded-full text-sm font-bold whitespace-nowrap transition-colors glass-track-item ${selected ? 'glass-control-on' : ''}`
+
+/**
+ * ΠΥΚΝΗ ΚΑΡΤΕΛΑ ΑΥΛΑΚΑΣ — 28px, δηλαδή 38px συνολικά.
+ *
+ * Η ΑΥΛΑΚΑ ΕΙΝΑΙ Η ΙΔΙΑ (`TRACK`): αλλάζει μόνο το ύψος της καρτέλας μέσα.
+ *
+ * Υπάρχει για σειρές όπου η αυλάκα ΔΕΝ είναι μόνη της: στις Εργασίες
+ * κάθεται ανάμεσα σε επιλογείς και αναζήτηση των 36px, και με τα 46px
+ * του κανονικού μεγέθους η σειρά έβγαινε ανομοιόμορφη — δύο ψηλά χάπια
+ * ανάμεσα σε κοντά. Δεν ενοποιήθηκαν σε ΕΝΑ μέγεθος επίτηδες, με το ίδιο
+ * σκεπτικό που κρατά τρία μεγέθη το `OC_FIELD`: η πυκνότητα της σειράς
+ * είναι οπτική απόφαση, όχι καθάρισμα. (4/12/2026.)
+ *
+ * Κανόνας: αυλάκα ΜΟΝΗ της στη σειρά → `trackTabCls`. Αυλάκα δίπλα σε
+ * πεδία ή κουμπιά των ~36px → `trackTabClsSm`.
+ */
+export const trackTabClsSm = (selected: boolean) =>
+  `inline-flex items-center min-h-7 px-3 rounded-full text-sm font-bold whitespace-nowrap transition-colors glass-track-item ${selected ? 'glass-control-on' : ''}`
 
 /**
  * ΠΕΔΙΑ ΦΟΡΜΑΣ ΤΟΥ OC — τρία μεγέθη, μία πηγή το καθένα.

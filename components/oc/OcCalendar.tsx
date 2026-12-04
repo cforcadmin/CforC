@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { TRACK, trackTabClsSm } from '@/components/shared/controlTokens'
 
 /**
  * Ημερολόγιο δράσεων — τρεις τρόποι να δεις τα ίδια δεδομένα:
@@ -159,10 +160,12 @@ export default function OcCalendar({
         return `${s.getDate()} ${MONTHS[s.getMonth()].slice(0, 3)} – ${e.getDate()} ${MONTHS[e.getMonth()].slice(0, 3)}` })()
       : `${cursor.getDate()} ${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`
 
+  /**
+   * Πυκνό μέγεθος: η σειρά έχει βελάκια 36px και «Σήμερα» 34px δίπλα, οπότε
+   * η κανονική αυλάκα των 46px ξεχώριζε σαν λάθος αντί για ιεραρχία.
+   */
   const btn = (v: View, label: string) => (
-    <button key={v} type="button" onClick={() => pick(v)}
-      className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
-        view === v ? 'bg-coral text-white' : 'text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+    <button key={v} type="button" onClick={() => pick(v)} className={trackTabClsSm(view === v)}>
       {label}
     </button>
   )
@@ -182,7 +185,7 @@ export default function OcCalendar({
     <div className="space-y-4">
       {/* Χειριστήρια */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 rounded-full bg-gray-50 dark:bg-gray-700/50 p-1">
+        <div className={TRACK}>
           {btn('list', 'Λίστα')}
           {btn('grid', 'Πλέγμα')}
           {btn('month', 'Μήνας')}

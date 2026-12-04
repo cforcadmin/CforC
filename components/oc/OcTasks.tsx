@@ -2,7 +2,7 @@
 
 import { useColumnWidths } from '@/components/oc/useColumnWidths'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { OC_FIELD } from '@/components/shared/controlTokens'
+import { OC_FIELD, TRACK, trackTabClsSm } from '@/components/shared/controlTokens'
 
 /**
  * ΠΙΝΑΚΑΣ ΕΚΚΡΕΜΟΤΗΤΩΝ — η λίστα του Slack, μέσα στο OC.
@@ -280,9 +280,11 @@ export default function OcTasks({ canEdit = true, lockedBoard, embedded = false,
       .map(([key, v]) => ({ key, ...v }))
   }, [visible, groupBy])
 
-  const pill = (active: boolean) =>
-    `px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${active
-      ? 'bg-coral text-white' : 'text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'}`
+  /**
+   * Πυκνό μέγεθος: η σειρά έχει ΚΑΙ επιλογείς ΚΑΙ αναζήτηση στα 36px, οπότε
+   * η κανονική αυλάκα των 46px έβγαζε δύο ψηλά χάπια ανάμεσα σε κοντά.
+   */
+  const pill = trackTabClsSm
 
   function Row({ t }: { t: Task }) {
     const st = STATUS_META[t.status]
@@ -405,7 +407,7 @@ export default function OcTasks({ canEdit = true, lockedBoard, embedded = false,
           </PillSelect>
         )}
 
-        <div className="flex items-center gap-1 rounded-full bg-gray-50 dark:bg-gray-700/50 p-1">
+        <div className={TRACK}>
           {(['open', 'all', 'completed', 'mine'] as Scope[]).map(s => (
             <button key={s} type="button" onClick={() => setScope(s)} className={pill(scope === s)}>
               {SCOPE_LABELS[s]} <span className="opacity-60 notranslate">{counts[s]}</span>
@@ -418,7 +420,7 @@ export default function OcTasks({ canEdit = true, lockedBoard, embedded = false,
             <option key={g} value={g}>{g === 'none' ? GROUP_LABELS[g] : `Ομαδοποίηση: ${GROUP_LABELS[g]}`}</option>)}
         </PillSelect>
 
-        <div className="flex items-center gap-1 rounded-full bg-gray-50 dark:bg-gray-700/50 p-1">
+        <div className={TRACK}>
           <button type="button" onClick={() => setLayout('table')} className={pill(layout === 'table')}>Πίνακας</button>
           <button type="button" onClick={() => setLayout('board')} className={pill(layout === 'board')}>Στήλες</button>
         </div>
