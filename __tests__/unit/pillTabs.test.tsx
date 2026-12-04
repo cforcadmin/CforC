@@ -67,4 +67,43 @@ describe('PillTabs', () => {
     expect(pillCls(true)).toContain('bg-coral')
     expect(pillCls(false)).not.toContain('bg-coral')
   })
+
+  /**
+   * Η ΑΥΛΑΚΑ. Δύο πράγματα σπάνε αθόρυβα εδώ και δεν τα πιάνει το μάτι σε
+   * στιγμιότυπο: (α) αν η καρτέλα κρατήσει το `glass-control`, βγαίνει
+   * γυαλί μέσα σε γυαλί — φαίνεται «κάπως βαρύ» και κανείς δεν ξέρει γιατί·
+   * (β) η αυλάκα είναι ΔΙΑΤΑΞΗ, άρα δεν επιτρέπεται να αλλάξει το ακουστό
+   * αποτέλεσμα: δύο ομάδες = δύο tablist, όπως και χωρίς αυλάκα.
+   */
+  describe('αυλάκα (track)', () => {
+    it('βάζει την ομάδα σε δικό της γυάλινο πλαίσιο', () => {
+      render(<PillTabs items={ITEMS} active="all" onChange={() => {}} label="Έτος" track />)
+      expect(screen.getByRole('tablist', { name: 'Έτος' })).toHaveClass('glass-track')
+    })
+
+    it('η καρτέλα μέσα ΔΕΝ κρατά δικό της γυαλί', () => {
+      render(<PillTabs items={ITEMS} active="encc" onChange={() => {}} label="Δίκτυο" track />)
+      const on = screen.getByRole('tab', { name: 'European Network of Cultural Centres' })
+      expect(on).toHaveClass('glass-track-item')
+      expect(on).toHaveClass('glass-control-on')
+      expect(on).not.toHaveClass('glass-control')
+      expect(screen.getByRole('tab', { name: 'Όλα' })).not.toHaveClass('glass-control-on')
+    })
+
+    it('το itemCls του καλούντα εξακολουθεί να κερδίζει', () => {
+      render(<PillTabs items={ITEMS} active="all" onChange={() => {}} label="Έτος" track
+        itemCls={() => 'δικό-μου'} />)
+      expect(screen.getByRole('tab', { name: 'Όλα' })).toHaveClass('δικό-μου')
+      expect(screen.getByRole('tab', { name: 'Όλα' })).not.toHaveClass('glass-track-item')
+    })
+
+    it('η αυλάκα δεν αλλάζει τίποτα από όσα ακούγονται', () => {
+      const onChange = jest.fn()
+      render(<PillTabs items={ITEMS} active="all" onChange={onChange} label="Έτος" track />)
+      expect(screen.getAllByRole('tab')).toHaveLength(3)
+      expect(screen.getByRole('tab', { name: '2026' })).toHaveClass('notranslate')
+      fireEvent.click(screen.getByRole('tab', { name: '2026' }))
+      expect(onChange).toHaveBeenCalledWith('2026')
+    })
+  })
 })

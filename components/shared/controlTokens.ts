@@ -17,6 +17,24 @@ export const glassTabCls = (selected: boolean) =>
   `${CONTROL} font-bold whitespace-nowrap ${selected ? 'glass-control-on' : ''}`
 
 /**
+ * Η ΑΥΛΑΚΑ — ΜΙΑ ΟΜΑΔΑ ΚΑΡΤΕΛΩΝ ΣΕ ΔΙΚΟ ΤΗΣ ΓΥΑΛΙ.
+ *
+ * Για σειρές με ΔΥΟ ομάδες φίλτρων που ισχύουν ΜΑΖΙ (έτος ΚΑΙ δίκτυο): το
+ * σύνορο το κάνει η ίδια η αυλάκα, όχι ένα «|» που χάνεται στο σπάσιμο της
+ * γραμμής. Το ζευγάρι δίνεται ΜΑΖΙ και όχι από τον καλούντα, επειδή αυλάκα
+ * και καρτέλα πρέπει να ταιριάζουν: γυάλινη καρτέλα μέσα σε γυάλινη αυλάκα
+ * είναι γυαλί πάνω σε γυαλί, και ήταν ακριβώς το λάθος που βγήκε στην
+ * προεπισκόπηση των τεσσάρων προτάσεων (4/12/2026).
+ *
+ * Για ΜΙΑ ομάδα μόνη της δεν χρειάζεται: εκεί αρκεί το `glassTabCls`.
+ */
+export const TRACK = 'inline-flex flex-wrap items-center gap-1 p-1 rounded-full glass-track'
+
+/** Καρτέλα ΜΕΣΑ σε αυλάκα — χωρίς δικό της γυαλί, 36px ώστε αυλάκα+περιθώριο = 44px */
+export const trackTabCls = (selected: boolean) =>
+  `inline-flex items-center min-h-9 px-3.5 rounded-full text-sm font-bold whitespace-nowrap transition-colors glass-track-item ${selected ? 'glass-control-on' : ''}`
+
+/**
  * ΠΕΔΙΑ ΦΟΡΜΑΣ ΤΟΥ OC — τρία μεγέθη, μία πηγή το καθένα.
  *
  * Οι τρεις συμβολοσειρές ήταν γραμμένες ΟΛΟΙΔΙΕΣ σε οκτώ αρχεία

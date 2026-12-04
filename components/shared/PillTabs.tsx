@@ -18,6 +18,8 @@ export interface PillTab {
   notranslate?: boolean
 }
 
+import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
+
 export const pillCls = (selected: boolean) =>
   `inline-flex items-center min-h-9 px-3 rounded-full text-xs font-bold tracking-wide transition-colors ${
     selected
@@ -26,7 +28,7 @@ export const pillCls = (selected: boolean) =>
   }`
 
 export default function PillTabs({
-  items, active, onChange, label, className = '', itemCls = pillCls,
+  items, active, onChange, label, className = '', itemCls, track = false,
 }: {
   items: PillTab[]
   active: string
@@ -41,9 +43,22 @@ export default function PillTabs({
    * ολόκληρο το χειριστήριο για να αλλάξει χρώμα.
    */
   itemCls?: (selected: boolean) => string
+  /**
+   * Αυλάκα: η ομάδα μπαίνει σε δικό της γυάλινο πλαίσιο. Είναι ΔΙΑΤΑΞΗ και
+   * όχι ύφος — γι' αυτό, σε αντίθεση με το `itemCls`, δίνεται από εδώ: το
+   * πλαίσιο και η καρτέλα μέσα του πρέπει να ταιριάζουν, και χωριστή
+   * επιλογή των δύο βγάζει γυαλί μέσα σε γυαλί. Χρειάζεται όταν ΔΥΟ ομάδες
+   * μοιράζονται τη σειρά· για μία ομάδα μόνη της δεν προσφέρει τίποτα.
+   */
+  track?: boolean
 }) {
+  const cls = itemCls ?? (track ? trackTabCls : pillCls)
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`} role="tablist" aria-label={label}>
+    <div
+      className={track ? `${TRACK} ${className}` : `flex flex-wrap items-center gap-2 ${className}`}
+      role="tablist"
+      aria-label={label}
+    >
       {items.map(t => (
         <button
           key={t.id}
@@ -52,7 +67,7 @@ export default function PillTabs({
           aria-selected={active === t.id}
           {...(t.title ? { title: t.title, 'aria-label': t.title } : {})}
           onClick={() => onChange(t.id)}
-          className={`${t.notranslate ? 'notranslate ' : ''}${itemCls(active === t.id)}`}
+          className={`${t.notranslate ? 'notranslate ' : ''}${cls(active === t.id)}`}
         >
           {t.label}
         </button>

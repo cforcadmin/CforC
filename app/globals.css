@@ -2271,6 +2271,46 @@ html.nav-cool .cool-flush > section > div > .pt-24 { padding-top: 0; }
 /* Οι επιλογές του μενού κληρονομούν το φόντο του συστήματος, όχι το γυαλί */
 .dark .glass-control option { background-color: #1f2230; color: #F3F4F6; }
 
+/* ── Η ΑΥΛΑΚΑ: ΜΙΑ ΟΜΑΔΑ ΚΑΡΤΕΛΩΝ ΜΕΣΑ ΣΕ ΔΙΚΟ ΤΗΣ ΓΥΑΛΙ ─────────────────
+   Δύο ομάδες φίλτρων στην ίδια σειρά (έτος ΚΑΙ δίκτυο) διαβάζονταν σαν μία
+   αλυσίδα: δύο κοραλί ενεργά έμοιαζαν με αντιφατική επιλογή, και το «|» που
+   τις χώριζε έπεφτε μόνο του σε άλλη γραμμή μόλις στένευε η οθόνη — εκεί
+   ακριβώς που χρειαζόταν. Η αυλάκα κρατά την ομάδα μαζί ΚΑΙ όταν σπάσει η
+   γραμμή, χωρίς διαχωριστικό να το αναλαμβάνει.
+   Το ύψος ΔΕΝ αλλάζει: 36px καρτέλα + 2×4px περιθώριο = τα 44px του
+   `CONTROL`, ώστε να στοιχίζεται με αναζητήσεις και κουμπιά δίπλα της.
+
+   ΠΡΟΣΟΧΗ ΣΤΗ ΣΕΙΡΑ: αυτό το μπλοκ ΠΡΕΠΕΙ να μένει ΠΑΝΩ από το
+   `.glass-control-on`. Το `.glass-track-item` μηδενίζει φόντο και
+   περίγραμμα με την ΙΔΙΑ ειδικότητα (0,1,0) που τα βάφει κοραλί το
+   `.glass-control-on` — οπότε κερδίζει όποιο γράφτηκε τελευταίο. Με το
+   μπλοκ από κάτω, η επιλεγμένη καρτέλα έμενε ΑΒΑΦΗ στο φωτεινό θέμα και
+   σωστή στο σκούρο, επειδή εκεί το `.dark .glass-control-on` έχει
+   ειδικότητα (0,2,0) και κέρδιζε έτσι κι αλλιώς: σφάλμα που φαίνεται
+   ΜΟΝΟ στο ένα θέμα. (4/12/2026, πιάστηκε σε στιγμιότυπο.) */
+.glass-track {
+  background-color: rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.dark .glass-track {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+/* Η καρτέλα ΜΕΣΑ στην αυλάκα δεν έχει δικό της γυαλί — αλλιώς γυαλί μέσα σε
+   γυαλί. Το περίγραμμα υπάρχει διάφανο, ώστε να μην κουνιέται το κείμενο
+   όταν η επιλεγμένη αποκτήσει κοραλί περίγραμμα. Επιλεγμένη = `glass-control-on`,
+   το ίδιο κοραλί με κάθε άλλο χειριστήριο του OC. */
+.glass-track-item {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: #2D2D2D;
+}
+.glass-track-item:hover { background-color: rgba(255, 255, 255, 0.50); }
+.dark .glass-track-item { color: #F3F4F6; }
+.dark .glass-track-item:hover { background-color: rgba(255, 255, 255, 0.10); }
+
 /* Επιλεγμένο: κοραλί απόχρωση αντί για γεμάτο χρώμα, ώστε να μένει γυάλινο */
 .glass-control-on {
   background-color: rgba(255, 139, 106, 0.20);
@@ -2298,6 +2338,8 @@ select.glass-control {
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .glass-control { background-color: #ffffff; }
   .dark .glass-control { background-color: #2b3040; }
+  .glass-track { background-color: #f1f2f4; }
+  .dark .glass-track { background-color: #262a38; }
 }
 
 /* Το μπλοκ που μόλις διάλεξε κάποιος από την προεπισκόπηση.
