@@ -2227,11 +2227,58 @@ function BlockFields({ block: b, onChange, tocDefault = '' }: {
             ]} />
           {line('Κουμπί — ετικέτα', 'buttonLabel')}
           {line('Κουμπί — σύνδεσμος', 'buttonHref')}
+          {/* Χωρίς ετικέτα δεν υπάρχει κουμπί να ρυθμιστεί — τρεις επιλογές
+              που δεν κάνουν τίποτα είναι χειρότερες από καμία. */}
+          {b.buttonLabel && (
+            <>
+              <Choice label="Κουμπί — θέση" value={b.buttonAlign || 'left'} onChange={v => onChange({ buttonAlign: v })}
+                options={[
+                  { value: 'left', label: 'Αριστερά (ως τώρα)' }, { value: 'center', label: 'Κέντρο' },
+                  { value: 'right', label: 'Δεξιά' },
+                ]} />
+              <Choice label="Κουμπί — μέγεθος" value={b.buttonSize || 'md'} onChange={v => onChange({ buttonSize: v })}
+                options={[
+                  { value: 'sm', label: 'Μικρό' }, { value: 'md', label: 'Μεσαίο (ως τώρα)' },
+                  { value: 'lg', label: 'Μεγάλο' },
+                ]} />
+              <Choice label="Κουμπί — εμφάνιση" value={b.buttonStyle || 'coral'} onChange={v => onChange({ buttonStyle: v })}
+                options={[
+                  { value: 'coral', label: 'Coral (ως τώρα)' }, { value: 'dark', label: 'Σκούρο' },
+                  { value: 'outline', label: 'Περίγραμμα' },
+                ]} />
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                Εμφάνιση, όχι χρώμα: το χρώμα των γραμμάτων έρχεται μαζί, ώστε να μη βγει
+                ποτέ κουμπί αόρατο πάνω στο φόντο της κάρτας.
+              </p>
+            </>
+          )}
         </div>
       )
     }
     case 'person': return <div className="grid gap-2">{line('Όνομα', 'name')}{line('Ιδιότητα', 'role')}<ImageField src={b.src || ''} alt={b.alt || ''} mediaId={b.mediaId} branded={b.branded} origSrc={b.origSrc} origMediaId={b.origMediaId} onChange={onChange} />{rich('Κείμενο')}</div>
-    case 'button': return <div className="grid gap-2">{line('Ετικέτα', 'label')}{line('Σύνδεσμος', 'href', 'https://…')}</div>
+    case 'button': return (
+      <div className="grid gap-3">
+        {line('Ετικέτα', 'label')}
+        {line('Σύνδεσμος', 'href', 'https://…')}
+        {/* Πλάτος και θέση σε ΜΙΑ επιλογή: «γεμίζει τη γραμμή» + «δεξιά»
+            είναι συνδυασμός που δεν σημαίνει τίποτα. */}
+        <Choice label="Θέση" value={b.align || 'full'} onChange={v => onChange({ align: v })}
+          options={[
+            { value: 'full', label: 'Γεμίζει τη γραμμή (ως τώρα)' }, { value: 'left', label: 'Αριστερά' },
+            { value: 'center', label: 'Κέντρο' }, { value: 'right', label: 'Δεξιά' },
+          ]} />
+        <Choice label="Μέγεθος" value={b.size || 'md'} onChange={v => onChange({ size: v })}
+          options={[
+            { value: 'sm', label: 'Μικρό' }, { value: 'md', label: 'Μεσαίο (ως τώρα)' },
+            { value: 'lg', label: 'Μεγάλο' },
+          ]} />
+        <Choice label="Εμφάνιση" value={b.style || 'coral'} onChange={v => onChange({ style: v })}
+          options={[
+            { value: 'coral', label: 'Coral (ως τώρα)' }, { value: 'dark', label: 'Σκούρο' },
+            { value: 'outline', label: 'Περίγραμμα' },
+          ]} />
+      </div>
+    )
     case 'box': return <div className="grid gap-2">{line('Τίτλος (προαιρετικό)', 'title')}{rich('Κείμενο')}</div>
     case 'mono': return <div className="grid gap-2">{lines('Ετικέτα', 'label', 'π.χ. IBAN — Enter για δεύτερη γραμμή')}{line('Τιμή', 'value')}</div>
     case 'logos': return <LogosFields items={b.items || []} onChange={items => onChange({ items })} />

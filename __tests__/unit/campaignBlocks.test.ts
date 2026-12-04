@@ -1110,4 +1110,118 @@ describe('στοίχιση μπλοκ', () => {
     expect(BLOCK_ALIGNS.section).not.toContain('justify')
     expect(BLOCK_ALIGNS.text).toContain('justify')
   })
+
+  /**
+   * ΤΟ ΜΟΝΟΣΤΟΙΧΟ ΚΟΥΤΙ ΕΧΕΙ ΔΥΟ ΠΛΑΤΗ, ΑΡΑ ΔΥΟ ΜΟΧΛΟΥΣ.
+   *
+   * Σε πλήρες πλάτος μετακινείται το κείμενο μέσα στο κελί. Στις ένθετες
+   * εμφανίσεις (pill) ο πίνακας συρρικνώνεται στο περιεχόμενο και το
+   * `text-align` δεν έχει τι να μετακινήσει — κινείται ο πίνακας. Ένας
+   * μοχλός θα δούλευε στη μία εμφάνιση και θα φαινόταν χαλασμένος στην άλλη.
+   */
+  it('σε πλήρες πλάτος στοιχίζεται το κείμενο μέσα στο κουτί', () => {
+    const html = render({ type: 'mono', label: 'IBAN', value: 'GR12', look: 'cream', align: 'center' })
+    expect(html).toContain('text-align:center;')
+  })
+
+  it('στην ένθετη εμφάνιση κινείται ο ΙΔΙΟΣ ο πίνακας — το Word δεν ξέρει margin:auto', () => {
+    const html = render({ type: 'mono', label: 'IBAN', value: 'GR12', look: 'pill', align: 'center' })
+    expect(html).toContain('align="center"')
+  })
+
+  it('χωρίς επιλογή, το κουτί δεν αποκτά στοίχιση από το πουθενά', () => {
+    const html = render({ type: 'mono', label: 'IBAN', value: 'GR12', look: 'cream' })
+    expect(html).not.toContain('text-align')
+  })
+
+  /** Ο κωδικός δεν είναι πρόζα: δεν υπάρχει τι να απλωθεί. */
+  it('η «πλήρης» δεν προσφέρεται στο μονόστοιχο κουτί', () => {
+    expect(BLOCK_ALIGNS.mono).toEqual(['left', 'center', 'right'])
+  })
+})
+
+/**
+ * ΤΟ ΚΟΥΜΠΙ ΤΗΣ ΚΑΡΤΑΣ ΔΡΑΣΗΣ.
+ *
+ * Ήταν πάντα κοραλί, μεσαίο και αριστερά — τρεις αποφάσεις καρφωμένες στον
+ * κώδικα. Τα παρακάτω κρατούν ΔΥΟ πράγματα: ότι οι νέες επιλογές δουλεύουν,
+ * και ότι η ΑΠΟΥΣΙΑ τους δίνει ΑΚΡΙΒΩΣ ό,τι έβγαινε πριν — αλλιώς κάθε
+ * γράμμα που στάλθηκε ποτέ θα άλλαζε όψη αναδρομικά.
+ */
+describe('Κάρτα δράσης — το κουμπί', () => {
+  const card = (o: any = {}) => renderCampaignBody([{
+    type: 'card', title: 'Τ', html: '<p>κ</p>',
+    buttonLabel: 'Δήλωσε συμμετοχή', buttonHref: 'https://example.org', ...o,
+  }] as any)
+
+  it('χωρίς επιλογές βγαίνει ΟΠΩΣ ΠΡΙΝ: κοραλί, μεσαίο, αριστερά', () => {
+    const html = card()
+    expect(html).toContain('align="left"')
+    expect(html).toContain('padding:14px 28px')
+    expect(html).toContain(`bgcolor="${BRAND.coral}"`)
+  })
+
+  it('η θέση κινεί το ΠΕΡΙΒΛΗΜΑ — το κουμπί είναι πίνακας, δεν στοιχίζεται με text-align', () => {
+    expect(card({ buttonAlign: 'center' })).toContain('align="center"')
+    expect(card({ buttonAlign: 'right' })).toContain('align="right"')
+  })
+
+  it('τα τρία μεγέθη δίνουν τρία διαφορετικά περιθώρια', () => {
+    const pads = (['sm', 'md', 'lg'] as const).map(z =>
+      /padding:(\d+px \d+px);font-family/.exec(card({ buttonSize: z }))?.[1])
+    expect(new Set(pads).size).toBe(3)
+    expect(pads[1]).toBe('14px 28px')
+  })
+
+  it('οι τρεις εμφανίσεις δίνουν τρία διαφορετικά κουμπιά', () => {
+    expect(card({ buttonStyle: 'coral' })).toContain(`bgcolor="${BRAND.coral}"`)
+    expect(card({ buttonStyle: 'dark' })).toContain(`bgcolor="${BRAND.ink}"`)
+    expect(card({ buttonStyle: 'outline' })).not.toContain(`bgcolor="${BRAND.coral}"`)
+  })
+
+  /**
+   * ΤΟ ΣΦΑΛΜΑ ΠΟΥ ΦΑΙΝΕΤΑΙ ΜΟΝΟ ΣΕ ΜΙΑ ΑΠΟ ΤΙΣ ΕΞΙ ΑΠΟΧΡΩΣΕΙΣ.
+   *
+   * «Περίγραμμα» σε σκούρη κάρτα σημαίνει ανθρακί σε ανθρακί: κουμπί που
+   * υπάρχει, πατιέται, και δεν φαίνεται.
+   */
+  it('το περίγραμμα σε ΣΚΟΥΡΗ κάρτα γίνεται λευκό, αλλιώς εξαφανίζεται', () => {
+    const dark = card({ buttonStyle: 'outline', tone: 'dark' })
+    expect(dark).toContain(`border:1px solid ${BRAND.white}`)
+    expect(dark).toContain(`color:${BRAND.white}`)
+
+    const cream = card({ buttonStyle: 'outline', tone: 'cream' })
+    expect(cream).toContain(`border:1px solid ${BRAND.ink}`)
+  })
+
+  it('χωρίς σύνδεσμο δεν βγαίνει κουμπί-φάντασμα', () => {
+    expect(card({ buttonHref: '' })).not.toContain('Δήλωσε συμμετοχή')
+  })
+})
+
+/** Τα δύο κουμπιά του γράμματος μιλούν την ΙΔΙΑ γλώσσα — με μία διαφορά. */
+describe('Αυτοτελές κουμπί — ίδιο λεξιλόγιο με της κάρτας', () => {
+  const btn = (o: any = {}) =>
+    renderCampaignBody([{ type: 'button', label: 'Πάτα με', href: 'https://example.org', ...o }] as any)
+
+  it('χωρίς επιλογές γεμίζει τη γραμμή, όπως πάντα', () => {
+    const html = btn()
+    expect(html).toContain('width="100%"')
+    expect(html).toContain('padding:14px 28px')
+  })
+
+  /** Ένα κουμπί που γεμίζει τη γραμμή δεν έχει πού να πάει δεξιά. */
+  it('όταν τοποθετείται, ΠΑΥΕΙ να γεμίζει τη γραμμή', () => {
+    expect(btn({ align: 'right' })).toContain('align="right"')
+    expect(btn({ align: 'center' })).toContain('align="center"')
+  })
+
+  it('τα μεγέθη είναι ΤΑ ΙΔΙΑ με της κάρτας — ένα λεξιλόγιο, όχι δύο', () => {
+    const solo = /padding:(\d+px \d+px);font-family/.exec(btn({ size: 'lg' }))?.[1]
+    const inCard = /padding:(\d+px \d+px);font-family/.exec(renderCampaignBody([{
+      type: 'card', title: 'Τ', html: '<p>κ</p>', buttonLabel: 'Π',
+      buttonHref: 'https://example.org', buttonSize: 'lg',
+    }] as any))?.[1]
+    expect(solo).toBe(inCard)
+  })
 })

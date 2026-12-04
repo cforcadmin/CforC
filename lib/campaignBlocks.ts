@@ -201,6 +201,10 @@ export const BLOCK_ALIGNS: Partial<Record<Block['type'], TextAlign[]>> = {
   box: ['left', 'center', 'right', 'justify'],
   quote: ['left', 'center', 'right', 'justify'],
   section: ['left', 'center', 'right'],
+  /* Χωρίς `justify`: το μονόστοιχο κουτί κρατά κωδικό ή ποσό, όχι πρόζα —
+     η πλήρης στοίχιση δεν έχει τι να απλώσει. Ίδιο σύνολο με την
+     επικεφαλίδα ενότητας, που είναι ο ίδιος τύπος περιεχομένου. */
+  mono: ['left', 'center', 'right'],
 }
 
 /** Κενό όταν δεν έχει επιλεγεί τίποτα — κρατά το CSS καθαρό */
@@ -272,10 +276,38 @@ export type CardBlock = {
   tone?: 'cream' | 'coral' | 'tint' | 'dark' | 'white' | 'none'
   /** Ένθετη κάρτα ή ζώνη από άκρη σε άκρη του γράμματος */
   width?: 'inset' | 'full'
+  /**
+   * ΤΟ ΚΟΥΜΠΙ ΤΗΣ ΚΑΡΤΑΣ — ίδιο λεξιλόγιο με το αυτοτελές κουμπί.
+   *
+   * ΟΧΙ ελεύθερη επιλογή χρώματος: ο συντάκτης διαλέγει ΕΜΦΑΝΙΣΗ, και το
+   * χρώμα των γραμμάτων έρχεται μαζί της. Ένας επιλογέας χρώματος εδώ θα
+   * έβγαζε αργά ή γρήγορα κοραλί πάνω σε κοραλί — ακριβώς ό,τι αποτρέπει
+   * το σύστημα εμφανίσεων σε όλο το υπόλοιπο γράμμα.
+   */
+  buttonStyle?: 'coral' | 'outline' | 'dark'
+  buttonSize?: 'sm' | 'md' | 'lg'
+  buttonAlign?: 'left' | 'center' | 'right'
 }
 export type PersonBlock = { type: 'person'; src?: string; alt?: string; name: string; role?: string; html: string; side?: 'left' | 'right' }
 export type LogosBlock = { type: 'logos'; items: Array<{ src: string; alt: string; href?: string }>; note?: string }
-export type ButtonBlock = { type: 'button'; label: string; href: string; style?: 'coral' | 'outline' | 'dark' }
+/**
+ * ΤΟ ΑΥΤΟΤΕΛΕΣ ΚΟΥΜΠΙ.
+ *
+ * Ίδιο λεξιλόγιο με το κουμπί της κάρτας (εμφάνιση, μέγεθος, θέση) με ΜΙΑ
+ * διαφορά που δεν γίνεται να λείπει: εδώ υπάρχει και το «γεμίζει τη
+ * γραμμή», που ήταν ΚΑΙ η μόνη συμπεριφορά μέχρι σήμερα — άρα και η
+ * προεπιλογή. Μέσα σε κάρτα δεν έχει νόημα, γι' αυτό δεν προσφέρεται εκεί.
+ *
+ * Η θέση και το πλάτος είναι ΜΙΑ επιλογή, όχι δύο: με δύο, ο συντάκτης
+ * μπορεί να διαλέξει «γεμίζει τη γραμμή» ΚΑΙ «δεξιά» — συνδυασμός που δεν
+ * σημαίνει τίποτα και δεν κάνει τίποτα.
+ */
+export type ButtonBlock = {
+  type: 'button'; label: string; href: string
+  style?: 'coral' | 'outline' | 'dark'
+  size?: ButtonSize
+  align?: 'full' | 'left' | 'center' | 'right'
+}
 export type BoxBlock = { type: 'box'; title?: string; html: string; tone?: 'cream' | 'neutral' | 'warning' | 'alert'; align?: TextAlign }
 export type DividerBlock = { type: 'divider'; style?: 'line' | 'space' }
 /**
@@ -307,6 +339,7 @@ export type MonoBlock = {
   label?: string
   value: string
   look?: 'cream' | 'coral' | 'dark' | 'tint' | 'outline' | 'pill' | 'pillOutline'
+  align?: TextAlign
 }
 export type TocBlock = { type: 'toc'; title?: string }
 export type GreetingBlock = { type: 'greeting'; html: string }
@@ -712,8 +745,17 @@ function renderBlock(b: Block, i: number): string {
         ? richText(b.html).replace(new RegExp(`color:${BRAND.coralDeep};`, 'g'), `color:${BRAND.white};`)
         : richText(b.html)
       const text = `<div style="${bodyText()}color:${tone.ink};${title ? 'padding-top:8px;' : ''}">${cardHtml}</div>`
+      /* Η ΘΕΣΗ ΤΟΥ ΚΟΥΜΠΙΟΥ ΘΕΛΕΙ ΠΕΡΙΒΛΗΜΑ, ΟΧΙ text-align.
+         Το κουμπί είναι πίνακας που συρρικνώνεται στο περιεχόμενό του: μέσα
+         σε div με `text-align` δεν μετακινείται στη μηχανή του Word. Ο
+         πίνακας πλήρους πλάτους με `align` στο κελί είναι ο τρόπος που
+         δουλεύει παντού — ο ίδιος που χρησιμοποιεί ήδη η σειρά κοινωνικών. */
       const btn = b.buttonLabel && b.buttonHref
-        ? `<div style="padding-top:14px;">${buttonHtml(b.buttonLabel, b.buttonHref, 'coral', false)}</div>` : ''
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr><td align="${b.buttonAlign || 'left'}" style="padding-top:14px;">${buttonHtml(
+            b.buttonLabel, b.buttonHref, b.buttonStyle || 'coral', false,
+            b.buttonSize || 'md', tone.ink === BRAND.white,
+          )}</td></tr></table>` : ''
       const body = `${title}${text}${btn}`
       const gap = (w: number) => `<td class="stack" width="${w}" style="width:${w}px;font-size:0;line-height:${w}px;">&nbsp;</td>`
       const col = (w: number, inner: string, va = 'top') =>
@@ -805,8 +847,15 @@ function renderBlock(b: Block, i: number): string {
       ${b.note ? `<div style="${bodyText('soft')}padding-top:6px;">${escapeHtml(b.note)}</div>` : ''}`, '16px 48px 0 48px')
     }
 
-    case 'button':
-      return row(buttonHtml(b.label, b.href, b.style || 'coral', true), '20px 48px 0 48px')
+    case 'button': {
+      const al = b.align || 'full'
+      const btn = buttonHtml(b.label, b.href, b.style || 'coral', al === 'full', b.size || 'md')
+      /* Ίδιος τρόπος με το κουμπί της κάρτας: το περίβλημα τοποθετεί, όχι
+         το `text-align` — ο πίνακας του κουμπιού δεν ακούει text-align. */
+      return row(al === 'full' ? btn
+        : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr><td align="${al}">${btn}</td></tr></table>`, '20px 48px 0 48px')
+    }
 
     case 'attachment': {
       const items = (b.items || []).filter(it => it && it.url && it.name)
@@ -876,10 +925,23 @@ function renderBlock(b: Block, i: number): string {
         pillOutline: { bg: BRAND.white, ink: BRAND.ink, label: BRAND.coralDeep, border: BRAND.coral },
       }
       const sk = skins[look] || skins.cream
+      /**
+       * ΔΥΟ ΜΟΧΛΟΙ ΣΤΟΙΧΙΣΗΣ, ΓΙΑΤΙ ΥΠΑΡΧΟΥΝ ΔΥΟ ΠΛΑΤΗ.
+       *
+       * Σε πλήρες πλάτος ο πίνακας πιάνει όλη τη γραμμή, οπότε αρκεί
+       * `text-align` στο κελί: το κείμενο μετακινείται μέσα του.
+       *
+       * Στις ένθετες εμφανίσεις (pill) ο πίνακας ΣΥΡΡΙΚΝΩΝΕΤΑΙ στο
+       * περιεχόμενό του — εκεί το `text-align` δεν έχει πού να μετακινήσει
+       * τίποτα, και η επιλογή θα έμοιαζε σπασμένη. Κινείται ο ΙΔΙΟΣ ο
+       * πίνακας, με το `align` attribute: το καταλαβαίνει και η μηχανή του
+       * Word, σε αντίθεση με `margin:auto`.
+       */
+      const insetAlign = inset && b.align ? ` align="${b.align}"` : ''
       return row(`
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" ${inset ? '' : 'width="100%"'} bgcolor="${sk.bg}"
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" ${inset ? '' : 'width="100%"'}${insetAlign} bgcolor="${sk.bg}"
         style="${inset ? '' : 'width:100%;'}background-color:${sk.bg};border-radius:16px;${sk.border ? `border:2px solid ${sk.border};` : ''}">
-        <tr><td style="padding:18px 20px;">
+        <tr><td style="padding:18px 20px;${alignCss(b.align)}">
           ${b.label ? `<div style="font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:1px;color:${sk.label};font-weight:bold;">${monoLabelLines(b.label).map(l => escapeHtml(upperGreek(l))).join('<br>')}</div>` : ''}
           <div style="font-family:'Courier New',Courier,monospace;font-size:17px;line-height:26px;color:${sk.ink};font-weight:bold;word-break:break-all;padding-top:4px;">${escapeHtml(b.value)}</div>
         </td></tr>
@@ -1081,15 +1143,37 @@ function renderBlock(b: Block, i: number): string {
   }
 }
 
-function buttonHtml(label: string, href: string, style: 'coral' | 'outline' | 'dark', fullWidth: boolean): string {
+/** Τρία μεγέθη· το «md» είναι ΑΚΡΙΒΩΣ ό,τι έβγαινε πριν υπάρξει η επιλογή */
+const BUTTON_SIZES = {
+  sm: { pad: '9px 18px', font: 15, line: 18 },
+  md: { pad: '14px 28px', font: 15, line: 20 },
+  lg: { pad: '18px 38px', font: 17, line: 24 },
+} as const
+
+export type ButtonSize = keyof typeof BUTTON_SIZES
+
+/**
+ * @param onDark Το κουμπί κάθεται σε ΣΚΟΥΡΟ φόντο.
+ *
+ * Χωρίς αυτό, η εμφάνιση «περίγραμμα» πάνω σε σκούρα κάρτα δίνει ανθρακί
+ * γράμματα με ανθρακί περίγραμμα πάνω σε ανθρακί: κουμπί που ΥΠΑΡΧΕΙ, είναι
+ * πατήσιμο, και δεν φαίνεται. Σφάλμα ορατό σε μία μόνο από τις έξι
+ * αποχρώσεις της κάρτας — δηλαδή σφάλμα που φεύγει στην παραγωγή.
+ */
+function buttonHtml(
+  label: string, href: string, style: 'coral' | 'outline' | 'dark', fullWidth: boolean,
+  size: ButtonSize = 'md', onDark = false,
+): string {
+  const edge = onDark ? BRAND.white : BRAND.ink
   const skin =
     style === 'coral' ? `background-color:${BRAND.coral};` :
     style === 'dark' ? `background-color:${BRAND.ink};` :
-    `border:1px solid ${BRAND.ink};`
-  const ink = style === 'dark' ? BRAND.white : BRAND.ink
+    `border:1px solid ${edge};`
+  const ink = style === 'dark' ? BRAND.white : style === 'outline' ? edge : BRAND.ink
+  const z = BUTTON_SIZES[size] || BUTTON_SIZES.md
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${fullWidth ? 'width="100%"' : ''}>
     <tr><td class="btn" align="center" ${style === 'coral' ? `bgcolor="${BRAND.coral}"` : style === 'dark' ? `bgcolor="${BRAND.ink}"` : ''} style="${skin}border-radius:999px;">
-      <a href="${escapeHtml(href)}" style="display:block;padding:14px 28px;font-family:${FONT};font-size:15px;line-height:20px;font-weight:bold;color:${ink};text-decoration:none;border-radius:999px;mso-line-height-rule:exactly;">${escapeHtml(label)}</a>
+      <a href="${escapeHtml(href)}" style="display:block;padding:${z.pad};font-family:${FONT};font-size:${z.font}px;line-height:${z.line}px;font-weight:bold;color:${ink};text-decoration:none;border-radius:999px;mso-line-height-rule:exactly;">${escapeHtml(label)}</a>
     </td></tr></table>`
 }
 
