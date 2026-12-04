@@ -11,6 +11,7 @@ import { usePreviewPane, OcPreviewPane } from './OcPreviewPane'
 import { canNewsletterFrom, bulkLabel } from '@/components/oc/ocPrefs'
 import type { NewsletterFooter } from '@/lib/campaignBlocks'
 import { extractEmails, emailCandidates, normaliseEmail, isValidEmail, looksLikeEmailList } from '@/lib/emailList'
+import { CONTROL } from '@/components/shared/controlTokens'
 
 /**
  * Αποστολή email — το γραφείο αποστολής της κάθε έδρας.
@@ -92,9 +93,11 @@ type Meta = {
 
 export const CARD = 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-6 sm:p-8 border border-gray-200 dark:border-gray-600'
 export const EYEBROW = 'text-xs font-bold tracking-wider text-gray-600 dark:text-gray-400'
-const FIELD = 'w-full min-h-11 px-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-base'
-/** Το κοινό γυάλινο χειριστήριο — αναζήτηση, επιλογείς, φίλτρα παντού στο OC */
-export const CONTROL = 'h-11 rounded-full px-4 text-sm glass-control'
+export const FIELD = 'w-full min-h-11 px-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-base'
+/** Το κοινό γυάλινο χειριστήριο — αναζήτηση, επιλογείς, φίλτρα παντού στο OC.
+ *  Ο ορισμός μετακόμισε στο shared/controlTokens όταν το χρειάστηκε και το
+ *  δημόσιο site· ξαναεξάγεται από εδώ για όσους ήδη το εισάγουν. */
+export { CONTROL }
 const CHIP = 'px-3 py-1.5 rounded-full border text-sm min-h-11 sm:min-h-0 inline-flex items-center gap-1.5'
 /**
  * Έτοιμα κοινά. Σταθερά στον κώδικα — αν χρειαστεί νέο, μπαίνει εδώ.

@@ -1490,7 +1490,7 @@ export default function ProfilePage() {
                       onClick={() => setHeroCompact(true)}
                       aria-label="Συμπαγής προβολή — μόνο η μπάρα πλοήγησης"
                       title="Συμπαγής προβολή"
-                      className="w-9 h-9 flex items-center justify-center rounded-full bg-white/85 dark:bg-white/10 text-charcoal dark:text-gray-200 hover:bg-white dark:hover:bg-white/20 transition-colors flex-shrink-0"
+                      className="w-9 h-9 flex items-center justify-center rounded-full glass-control flex-shrink-0"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
@@ -1505,10 +1505,19 @@ export default function ProfilePage() {
                     <div key={section.key} className="relative group/tab">
                       <button
                         onClick={() => setActiveSection(section.key)}
+                        /**
+                         * Γυάλινο χειριστήριο, ίδιο με τα φίλτρα του OC και του
+                         * αρχείου τευχών — ΑΛΛΑ ΤΟ ΕΝΕΡΓΟ ΜΕΝΕΙ ΣΥΜΠΑΓΕΣ.
+                         * Το `.glass-control-on` είναι κοραλί απόχρωση 20% με
+                         * κοραλί περίγραμμα· σε φωτεινό θέμα το hero ΕΙΝΑΙ
+                         * κοραλί (`bg-coral`), άρα η ενεργή καρτέλα θα ήταν
+                         * κοραλί πάνω σε κοραλί — αόρατη. Το ενεργό κρατά
+                         * γέμισμα που διαβάζεται και στα δύο θέματα.
+                         */
                         className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
                           activeSection === section.key
                             ? 'bg-charcoal dark:bg-coral text-coral dark:text-white shadow-md'
-                            : 'bg-charcoal/60 dark:bg-white/10 text-white dark:text-gray-300 hover:bg-charcoal/80 dark:hover:bg-white/20'
+                            : 'glass-control'
                         }`}
                       >
                         {section.label}

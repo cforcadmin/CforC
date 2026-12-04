@@ -2513,3 +2513,28 @@ select.glass-control {
   .cfc-article .markcell { width: 52px !important; }
   .cfc-article .markimg { width: 44px !important; max-width: 44px !important; }
 }
+
+/* ── Το select μέσα σε φόρμα του OC ────────────────────────────────────────
+   Αδελφός κανόνας του `select.glass-control` παραπάνω, για τα πεδία που ΔΕΝ
+   είναι γυάλινα φίλτρα αλλά κανονικά πεδία (`FIELD` στο OcCampaigns).
+
+   Η αιτία είναι η ίδια και είναι ήδη γραμμένη εκεί: χωρίς `appearance:none`
+   το Safari δίνει στο select δικό του φόντο, δικό του ύψος και δική του
+   στρογγυλότητα, και δίπλα σε ένα `input[type=date]` η σειρά βγαίνει
+   ανομοιόμορφη όσα utilities κι αν μπουν από πάνω. (4/12/2026: ο επιλογέας
+   δικτύου έβγαινε κοντός και λιγότερο στρογγυλός από το πεδίο ημερομηνίας.) */
+select.oc-field {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%232D2D2D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1.1rem center;
+  padding-right: 2.6rem;
+}
+.dark select.oc-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23F3F4F6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Το ημερολογιακό πεδίο: το Safari/Chrome κεντράρει μόνο του το κείμενο σε
+   διαφορετικό ύψος από τα υπόλοιπα. Με ρητή στοίχιση κάθεται στη γραμμή. */
+input[type="date"].oc-field { display: flex; align-items: center; }

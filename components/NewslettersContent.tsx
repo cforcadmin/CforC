@@ -10,6 +10,8 @@ import LocalizedText from '@/components/LocalizedText'
 import { useNavMode } from '@/components/nav/useNavMode'
 import { isMembersIssue } from '@/lib/newsletterAudiences'
 import { NETWORKS } from '@/lib/externalNewsletters'
+import PillTabs from '@/components/shared/PillTabs'
+import { glassTabCls } from '@/components/shared/controlTokens'
 
 /** Κάρτα αρχείου — δικό μας τεύχος ή ξένος σύνδεσμος, ίδια μορφή. */
 interface ArchiveItem {
@@ -254,29 +256,20 @@ export default function NewslettersContent() {
     </div>
   )
 
-  const netTabCls = (selected: boolean) =>
-    `inline-flex items-center min-h-9 px-3 rounded-full text-xs font-bold tracking-wide transition-colors ${
-      selected
-        ? 'bg-coral text-white'
-        : 'bg-gray-100 dark:bg-gray-700 text-charcoal dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
-    }`
-
   /** Η σειρά των καρτελών μένει ΞΕΧΩΡΙΣΤΑ από το περιεχόμενο:
-   *  κρυμμένη όταν μια καρτέλα είναι άδεια, δεν θα υπήρχε τρόπος επιστροφής. */
+   *  κρυμμένη όταν μια καρτέλα είναι άδεια, δεν θα υπήρχε τρόπος επιστροφής.
+   *  Το ίδιο χειριστήριο δουλεύει και στο OC — γι' αυτό ζει στο PillTabs. */
   const netTabs = (
-    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Δίκτυο">
-      <button type="button" role="tab" aria-selected={activeNetwork === 'cforc'}
-        onClick={() => setActiveNetwork('cforc')} className={netTabCls(activeNetwork === 'cforc')}>
-        CforC
-      </button>
-      {NETWORKS.map(n => (
-        <button key={n.id} type="button" role="tab" aria-selected={activeNetwork === n.id}
-          title={n.name} aria-label={n.name} onClick={() => setActiveNetwork(n.id)}
-          className={`notranslate ${netTabCls(activeNetwork === n.id)}`}>
-          {n.label}
-        </button>
-      ))}
-    </div>
+    <PillTabs
+      label="Δίκτυο"
+      active={activeNetwork}
+      onChange={setActiveNetwork}
+      itemCls={glassTabCls}
+      items={[
+        { id: 'cforc', label: 'CforC', notranslate: true },
+        ...NETWORKS.map(n => ({ id: n.id, label: n.label, title: n.name, notranslate: true })),
+      ]}
+    />
   )
 
   if (cool) {
