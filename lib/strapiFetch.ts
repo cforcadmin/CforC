@@ -63,6 +63,31 @@ export function isTransportFailure(err: unknown): boolean {
 const RETRIABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE'])
 
 /**
+ * ΤΟ STRAPI ΑΠΑΝΤΗΣΕ «ΠΡΟΣΩΡΙΝΑ ΟΧΙ» — ΔΕΝ ΕΙΝΑΙ ΑΠΑΝΤΗΣΗ, ΕΙΝΑΙ ΑΝΑΜΟΝΗ.
+ *
+ * Μέχρι σήμερα επαναλαμβανόταν μόνο η αστοχία ΜΕΤΑΦΟΡΑΣ: «δεν πήραμε
+ * απάντηση». Ένα 503 όμως ΕΙΝΑΙ απάντηση, οπότε περνούσε ανέπαφο και
+ * ρίχνει ολόκληρη τη σελίδα — ενώ η δεύτερη προσπάθεια 250ms μετά πετυχαίνει.
+ * (5/12/2026: «Strapi API error: 404 Not Found» στην οθόνη του Γιώργου, και
+ * δύο e2e που πέρασαν μόνα τους αμέσως μετά.)
+ *
+ * ΤΟ 404 ΜΕΝΕΙ ΕΞΩ ΕΠΙΤΗΔΕΣ: σημαίνει «δεν υπάρχει», και η επανάληψη θα
+ * τριπλασίαζε τον χρόνο κάθε αναζήτησης που σωστά δεν βρίσκει τίποτα.
+ * Το 429 επίσης: εκεί η επανάληψη ΧΕΙΡΟΤΕΡΕΥΕΙ το πρόβλημα.
+ */
+const RETRIABLE_STATUS = new Set([502, 503, 504])
+
+/**
+ * Μόνο αναγνώσεις ξαναστέλνονται λόγω κωδικού.
+ *
+ * Το PUT και το DELETE είναι ταυτοδύναμα και ξαναστέλνονται όταν η σύνδεση
+ * κόπηκε — εκεί ΔΕΝ ξέρουμε αν έφτασαν. Σε 503 όμως ξέρουμε ότι το αίτημα
+ * ΕΦΤΑΣΕ και απορρίφθηκε· η σιωπηλή επανάληψη μιας εγγραφής είναι αλλιώτικη
+ * απόφαση, και δεν παίρνεται σιωπηλά εδώ.
+ */
+const STATUS_RETRIABLE_METHODS = new Set(['GET', 'HEAD'])
+
+/**
  * Τρεις προσπάθειες, όχι δύο: μετρήθηκαν ΔΥΟ διαδοχικές αστοχίες σε ριπή,
  * οπότε μία επανάληψη θα άφηνε ακριβώς εκείνη την περίπτωση ακάλυπτη.
  */
@@ -76,10 +101,17 @@ export async function strapiFetch(input: string | URL | Request, init?: RequestI
   const replayable = !init?.body || typeof init.body === 'string'
   const attempts = RETRIABLE.has(method) && replayable ? ATTEMPTS : 1
 
+  const statusRetries = STATUS_RETRIABLE_METHODS.has(method) && replayable
+
   let last: unknown
   for (let i = 0; i < attempts; i++) {
     try {
-      return await fetch(input as any, init)
+      const res = await fetch(input as any, init)
+      if (statusRetries && RETRIABLE_STATUS.has(res.status) && i < attempts - 1) {
+        await new Promise(r => setTimeout(r, 250 * (i + 1)))
+        continue
+      }
+      return res
     } catch (err) {
       last = err
       if (!isTransportFailure(err) || i === attempts - 1) throw err

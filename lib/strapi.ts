@@ -234,20 +234,6 @@ export async function getProjectEntryBySlug(slug: string) {
 }
 
 /**
- * Get all pages
- */
-export async function getPages() {
-  return fetchStrapi('/pages?populate=*');
-}
-
-/**
- * Get a single page by slug
- */
-export async function getPageBySlug(slug: string) {
-  return fetchStrapi(`/pages?filters[slug][$eq]=${encodeURIComponent(slug)}&populate=*`);
-}
-
-/**
  * Fetch all pages of a Strapi collection.
  * Strapi caps `pagination[limit]` at 100 regardless of what we request, so a
  * single call to a collection with >100 entries silently drops the overflow.

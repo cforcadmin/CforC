@@ -64,7 +64,8 @@ describe('Οι αναγνώσεις του Strapi αντέχουν πεσμέν�
     expect(n).toBe(3)
   })
 
-  /** Ένα 500 του Strapi ΔΕΝ είναι πεσμένη σύνδεση: απαντήθηκε. */
+  /** Ένα 500 του Strapi ΔΕΝ είναι πεσμένη σύνδεση: απαντήθηκε, και η
+   *  απάντηση λέει ότι κάτι έσπασε ΜΕΣΑ του — η επανάληψη δεν το φτιάχνει. */
   it('δεν επαναλαμβάνει απάντηση σφάλματος του Strapi', async () => {
     let n = 0
     jest.spyOn(global, 'fetch').mockImplementation(async () => {
@@ -73,6 +74,48 @@ describe('Οι αναγνώσεις του Strapi αντέχουν πεσμέν�
     })
     const { getActivities } = await load()
     await expect(getActivities()).rejects.toThrow()
+    expect(n).toBe(1)
+  })
+
+  /**
+   * «ΠΡΟΣΩΡΙΝΑ ΜΗ ΔΙΑΘΕΣΙΜΟ» ΕΙΝΑΙ ΑΝΑΜΟΝΗ, ΟΧΙ ΑΠΟΤΕΛΕΣΜΑ.
+   *
+   * 5/12/2026: «Strapi API error: 404 Not Found» στην οθόνη, και δύο e2e που
+   * πέρασαν μόνα τους λίγα λεπτά μετά. Το Strapi Cloud απαντά έτσι όσο
+   * ξαναξυπνά· χωρίς δεύτερη προσπάθεια, μια στιγμή αδιαθεσίας γίνεται
+   * σελίδα σφάλματος για τον επισκέπτη.
+   */
+  it.each([502, 503, 504])('ξαναπροσπαθεί σε %i και περνά', async status => {
+    let n = 0
+    jest.spyOn(global, 'fetch').mockImplementation(async () => {
+      n++
+      return n === 1 ? new Response('{}', { status }) : okJson({ data: [{ id: 1 }] })
+    })
+    const { getActivities } = await load()
+    await expect(getActivities()).resolves.toBeDefined()
+    expect(n).toBe(2)
+  })
+
+  /** Το 404 σημαίνει «δεν υπάρχει» — η επανάληψη θα τριπλασίαζε τον χρόνο
+   *  κάθε αναζήτησης που σωστά δεν βρίσκει τίποτα. */
+  it('ΔΕΝ ξαναπροσπαθεί σε 404', async () => {
+    let n = 0
+    jest.spyOn(global, 'fetch').mockImplementation(async () => { n++; return new Response('{}', { status: 404 }) })
+    const { getActivities } = await load()
+    await expect(getActivities()).rejects.toThrow()
+    expect(n).toBe(1)
+  })
+
+  /** Σε 503 ξέρουμε ότι η εγγραφή ΕΦΤΑΣΕ και απορρίφθηκε. Η σιωπηλή
+   *  επανάληψή της είναι άλλη απόφαση, και δεν παίρνεται εδώ. */
+  it('η ΕΓΓΡΑΦΗ δεν ξαναστέλνεται λόγω κωδικού', async () => {
+    let n = 0
+    jest.spyOn(global, 'fetch').mockImplementation(async () => { n++; return new Response('{}', { status: 503 }) })
+    const { strapiFetch } = await import('@/lib/strapiFetch')
+    const res = await strapiFetch('https://strapi.example/api/members/x', {
+      method: 'PUT', body: JSON.stringify({ data: {} }),
+    })
+    expect(res.status).toBe(503)
     expect(n).toBe(1)
   })
 })
