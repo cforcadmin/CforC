@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { getWorkingGroups } from '@/lib/strapi'
+import { isNewGroup, sortGroupsNewFirst } from '@/lib/newGroup'
 import type { StrapiResponse, WorkingGroup, WorkingGroupMemberRef } from '@/lib/types'
 import LocalizedText from '@/components/LocalizedText'
 import LoadingIndicator from '@/components/LoadingIndicator'
@@ -63,7 +64,9 @@ export default function WorkingGroupsContent() {
       try {
         setLoading(true)
         const response: StrapiResponse<WorkingGroup[]> = await getWorkingGroups()
-        setGroups(response.data || [])
+        /* Αλφαβητικά, με τις νέες πρώτες. Μπαίνει ΕΔΩ και όχι μέσα στις δύο
+           όψεις, ώστε πλέγμα και λίστα να μην μπορούν να διαφωνήσουν. */
+        setGroups(sortGroupsNewFirst(response.data || []))
       } catch (err) {
         setError('Αποτυχία φόρτωσης ομάδων εργασίας')
         console.error('Error fetching working groups:', err)
@@ -109,14 +112,16 @@ export default function WorkingGroupsContent() {
                   const groupImageUrl = getImageUrl(group.Image)
                   const coordinator = group.Coordinator
                   const members = visibleMembers(group.Members)
+                  const isNew = isNewGroup(group.createdAt)
 
                   return (
                     <div
                       key={group.id}
-                      className={cool
+                      className={`${cool
                         ? 'menu-glass rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 flex items-center gap-5 p-4 border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'
-                        : 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 flex items-center gap-5 p-4 border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'}
+                        : 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm hover:shadow-lg transition-all duration-300 flex items-center gap-5 p-4 border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'}${isNew ? ' relative wg-new' : ''}`}
                     >
+                      {isNew && <span className="wg-new-beam" aria-hidden="true" />}
                       {groupImageUrl ? (
                         <div className="w-20 h-14 relative rounded-xl overflow-hidden flex-shrink-0">
                           <Image src={groupImageUrl} alt={group.ImageAltText || group.Name} fill className="object-cover" />
@@ -127,9 +132,16 @@ export default function WorkingGroupsContent() {
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-base font-bold text-charcoal dark:text-gray-100 line-clamp-1">
-                          <LocalizedText text={group.Name} engText={group.EngName} />
-                        </h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-bold text-charcoal dark:text-gray-100 line-clamp-1">
+                            <LocalizedText text={group.Name} engText={group.EngName} />
+                          </h3>
+                          {isNew && (
+                            <span className="bg-charcoal text-white ring-2 ring-coral px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0">
+                              Νέα ομάδα!
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-3 mt-1">
                           {coordinator && !coordinator.HideProfile && (
                             <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -426,14 +438,16 @@ function WorkingGroupCard({
     || (group.Members || []).some(m => m?.documentId === viewerDocId)
   )
   const coordinatorImageUrl = coordinator ? getImageUrl(coordinator.Image) : null
+  const isNew = isNewGroup(group.createdAt)
   const VISIBLE_LIMIT = 5
   const showToggle = members.length > VISIBLE_LIMIT
   const displayedMembers = expanded ? members : members.slice(0, VISIBLE_LIMIT)
 
   return (
-    <div className={cool
+    <div className={`${cool
       ? 'menu-glass rounded-3xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'
-      : 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'}>
+      : 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col border-l-4 border-transparent hover:border-coral dark:hover:border-coral-light'}${isNew ? ' relative wg-new' : ''}`}>
+      {isNew && <span className="wg-new-beam" aria-hidden="true" />}
       {/* Group Image */}
       {groupImageUrl && (
         <div className="aspect-video relative overflow-hidden">
@@ -444,6 +458,11 @@ function WorkingGroupCard({
             className="object-cover"
             sizes="(max-width: 768px) 100vw, 50vw"
           />
+          {isNew && (
+            <span className="absolute top-3 right-3 z-10 bg-charcoal text-white ring-2 ring-coral px-3 py-1 rounded-full text-xs font-bold shadow-md whitespace-nowrap">
+              Νέα ομάδα!
+            </span>
+          )}
         </div>
       )}
 
@@ -455,6 +474,11 @@ function WorkingGroupCard({
             <LocalizedText text={group.Name} engText={group.EngName} />
           </h3>
           <div className="flex gap-2 flex-shrink-0">
+            {isNew && !groupImageUrl && (
+              <span className="bg-charcoal text-white ring-2 ring-coral px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap">
+                Νέα ομάδα!
+              </span>
+            )}
             {group.MaterialUrl && (
               <a
                 href={group.MaterialUrl}

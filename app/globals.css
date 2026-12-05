@@ -2580,3 +2580,73 @@ select.oc-field {
 /* Το ημερολογιακό πεδίο: το Safari/Chrome κεντράρει μόνο του το κείμενο σε
    διαφορετικό ύψος από τα υπόλοιπα. Με ρητή στοίχιση κάθεται στη γραμμή. */
 input[type="date"].oc-field { display: flex; align-items: center; }
+
+/* ── ΝΕΑ ΟΜΑΔΑ ΕΡΓΑΣΙΑΣ: 3 κύκλοι ακτινοβολίας, μετά φωτεινό περίγραμμα ─────
+   Δύο κινήσεις σε σειρά, όχι μαζί. Η ακτινοβολία λέει «κοίτα εδώ» μία φορά
+   (3 κύκλοι × 2,6s = 7,8s) και σβήνει· το περίγραμμα μένει και κρατά τη
+   σήμανση ζωντανή για όποιον έρθει στη σελίδα αργότερα, χωρίς να αναβοσβήνει
+   ολόκληρη η κάρτα. Το χρονικό των 7,8s είναι ο ΜΟΝΟΣ δεσμός ανάμεσά τους:
+   αν αλλάξει ο ένας αριθμός, αλλάζει και η καθυστέρηση του άλλου.
+
+   Η διάρκεια ΟΛΗΣ της σήμανσης (30 μέρες) δεν ζει εδώ — ζει στο
+   lib/newGroup.ts, που αποφασίζει αν θα μπει καν η κλάση. */
+
+@keyframes wgRadiate {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 139, 106, .55), 0 0 0 0 rgba(255, 139, 106, .35); }
+  70%  { box-shadow: 0 0 0 10px rgba(255, 139, 106, 0), 0 0 22px 12px rgba(255, 139, 106, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 139, 106, 0), 0 0 0 0 rgba(255, 139, 106, 0); }
+}
+
+.wg-new {
+  animation: wgRadiate 2.6s ease-out 3;
+  border-left-color: #FF8B6A;
+}
+
+/* Η γωνία της κωνικής βούρτσας. Χωρίς @property ο browser δεν ξέρει ότι το
+   --wg-beam-angle είναι ΓΩΝΙΑ, άρα δεν την παρεμβάλλει και το περίγραμμα
+   μένει ακίνητο. */
+@property --wg-beam-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes wgBeamSpin { to { --wg-beam-angle: 360deg; } }
+@keyframes wgBeamIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ΓΙΑΤΙ ΜΑΣΚΑ ΚΑΙ ΟΧΙ ΔΑΧΤΥΛΙΔΙ ΑΠ' ΕΞΩ: η κάρτα έχει `overflow-hidden` για
+   να κόβει την εικόνα στις στρογγυλές γωνίες. Ένα περίγραμμα σχεδιασμένο
+   ΕΞΩ από αυτήν κόβεται κι αυτό — και δεν φαίνεται ΠΟΤΕ. Το ζωγραφίζουμε
+   μέσα, σε όλη την επιφάνεια, και τρυπάμε το κέντρο με μάσκα· μένει μόνο το
+   χείλος των 3px. (Μετρημένο 5/12/2026: με inset -2px η κίνηση έτρεχε
+   κανονικά και η οθόνη ήταν κενή.) */
+.wg-new-beam {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: 4px;
+  border-radius: 1.5rem; /* rounded-3xl, όσο και η κάρτα */
+  pointer-events: none;
+  /* ΤΟ ΤΟΞΟ ΕΧΕΙ ΣΚΟΥΡΟ ΠΥΡΗΝΑ ΜΕ ΚΟΡΑΛΛΙ ΠΑΡΥΦΕΣ, και όχι σκέτο κοραλλί:
+     πάνω στην κοραλλί αφίσα το διαβάζει ο σκούρος πυρήνας, πάνω στο λευκό
+     σώμα οι κοραλλί παρυφές. Με σκέτο κοραλλί το μισό τόξο ήταν αόρατο. */
+  background: conic-gradient(from var(--wg-beam-angle),
+    transparent 0deg, #FF8B6A 28deg, #2D2D2D 56deg, #FF8B6A 84deg, transparent 112deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  /* Οι αφίσες των ομάδων είναι ΚΟΡΑΛΛΙ: ένα κοραλλί χείλος πάνω τους γίνεται
+     αόρατο ακριβώς στο μισό της κάρτας. Η σκοτεινή σκιά δίνει στο τόξο δικό
+     του περίγραμμα, ώστε να διαβάζεται και πάνω στην εικόνα και πάνω στο
+     λευκό σώμα. (Μετρημένο 5/12/2026 στη /profile#working-groups.) */
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7));
+  animation: wgBeamIn .8s ease-in 7.8s both, wgBeamSpin 3.6s linear 7.8s infinite;
+}
+
+/* Όποιος έχει ζητήσει λιγότερη κίνηση παίρνει ΜΟΝΟ την πλακέτα «Νέα ομάδα!»
+   και τη θέση στην κορυφή — που είναι ούτως ή άλλως η ουσία της σήμανσης. */
+@media (prefers-reduced-motion: reduce) {
+  .wg-new { animation: none; }
+  .wg-new-beam { display: none; }
+}
