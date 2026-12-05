@@ -16,6 +16,7 @@ import ProjectFlipCard from '@/components/shared/ProjectFlipCard'
 import { useNavMode } from '@/components/nav/useNavMode'
 import AboutTabs from '@/components/about-cool/AboutTabs'
 import CoolMemberBand from '@/components/about-cool/CoolMemberBand'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
   active: { label: 'Ενεργό', className: 'bg-white text-green-700 dark:bg-gray-900 dark:text-green-400' },
@@ -123,11 +124,14 @@ export default function ProjectsContent() {
         </section>
         ) : (
         <section className="relative -bottom-20">
-          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-none dark:text-coral">
                 ΕΡΓΑ
               </h1>
+              </div>
             </div>
             <div
               className="absolute right-6 lg:right-12 top-1/2 -translate-y-1/2 transition-all duration-200"

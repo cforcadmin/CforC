@@ -30,6 +30,7 @@ import { AccessibilityButton } from '@/components/AccessibilityMenu'
 import Link from 'next/link'
 import { useOcAccess } from '@/components/useOcAccess'
 import OcSeatChoiceModal from '@/components/oc/OcSeatChoiceModal'
+import { useHeroController } from '@/components/HeroSmall'
 
 const DASHBOARD_SECTIONS = [
   { key: 'profile', label: 'Προφίλ', heroTitle: 'ΤΟ ΠΡΟΦΙΛ ΜΟΥ' },
@@ -147,6 +148,9 @@ export default function ProfilePage() {
   // Στο Cool το hero δεν εμφανίζεται καθόλου: η φούσκα-λωρίδα είναι το
   // μενού της σελίδας από την πρώτη στιγμή, και στο scroll χαμηλώνει 50%
   const coolMode = navMode === 'cool'
+  /* Το ίδιο κουμπί στο πάνω μενού χειρίζεται ΑΥΤΟΝ τον διακόπτη — όχι έναν
+     δικό του. Αλλιώς η σελίδα θα είχε δύο ενδείξεις που διαφωνούν. */
+  useHeroController(heroCompact, v => setHeroCompact(v === undefined ? !heroCompact : v), !coolMode)
   useEffect(() => {
     const h = () => setNavScrolled(window.scrollY > 150)
     h()

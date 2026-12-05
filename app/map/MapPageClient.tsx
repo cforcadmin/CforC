@@ -15,6 +15,7 @@ import { CITY_COORDINATES, PROVINCE_CENTROIDS } from '@/lib/mapData'
 import { useTheme } from '@/components/ThemeProvider'
 import { useNavMode } from '@/components/nav/useNavMode'
 import CoolMemberBand from '@/components/about-cool/CoolMemberBand'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 interface MapPageClientProps {
   members: MapMember[]
@@ -91,11 +92,14 @@ export default function MapPageClient({ members }: MapPageClientProps) {
         </div>
       </section>
       ) : (
-      <section className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 pt-24 pb-6 rounded-b-3xl relative z-10">
+      <section className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero pt-24 pb-6 rounded-b-3xl relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="hero-title-row flex items-baseline gap-3">
+            <HeroSmallButton />
           <h1 className="text-3xl md:text-4xl font-bold text-charcoal dark:text-gray-100">
             ΧΑΡΤΗΣ ΜΕΛΩΝ CforC
           </h1>
+          </div>
           <span className="inline-block mt-2 bg-charcoal dark:bg-gray-700 text-coral dark:text-coral-light text-sm font-medium px-4 py-1.5 rounded-full">
             {mappedMembers} μέλη σε {Object.values(mapData.provinceMap).filter(p => p.count > 0).length} περιφέρειες
             {mapData.foreignMembers.length > 0 && ` + ${mapData.foreignMembers.reduce((s, c) => s + c.members.length, 0)} στο εξωτερικό`}

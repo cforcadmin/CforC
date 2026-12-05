@@ -28,8 +28,24 @@ describe('Συμπαγές OC στο κινητό', () => {
       // ίδιας οικογένειας μέσα σε μία μέρα.
       .filter(([, l]) => !/^\s*(\/\/|\*|\/\*)/.test(l))
       .filter(([, l]) => l.includes('heroCompact'))
-      .filter(([, l]) => !/useState\(initialHeroCompact\)|persistPrefs\(\{ heroCompact|setHeroCompactState|heroCompact\?: boolean|const compact = heroCompact/.test(l))
+      // Η ΔΗΛΩΣΗ ΤΟΥ ΔΙΑΚΟΠΤΗ ΣΤΟ ΜΕΝΟΥ είναι εξαίρεση ΜΕ ΛΟΓΟ: δεν κρίνει
+      // διάταξη, δανείζει την προτίμηση ΥΠΟΛΟΓΙΣΤΗ στο πάνω μενού — και
+      // γι' αυτό διαβάζει σκέτο `heroCompact`, όχι το `compact` που
+      // περιλαμβάνει τη στενή οθόνη. Τη στενή οθόνη τη βλέπει με δικό της
+      // τρόπο· το επιβεβαιώνει ο επόμενος έλεγχος.
+      .filter(([, l]) => !/useState\(initialHeroCompact\)|persistPrefs\(\{ heroCompact|setHeroCompactState|heroCompact\?: boolean|const compact = heroCompact|useHeroController\(heroCompact|setHeroCompact\(v === undefined \? !heroCompact/.test(l))
     expect(offenders).toEqual([])
+  })
+
+  /**
+   * Η ΕΞΑΙΡΕΣΗ ΕΡΧΕΤΑΙ ΜΕ ΤΟΝ ΔΙΚΟ ΤΗΣ ΦΡΟΥΡΟ.
+   *
+   * Στο κινητό η συμπαγής προβολή είναι υποχρεωτική: αν ο διακόπτης
+   * δηλωνόταν κι εκεί, το μενού θα έδειχνε κουμπί που δεν αλλάζει ΤΙΠΟΤΑ —
+   * και στο Cool δεν υπάρχει καν hero να μικρύνει.
+   */
+  it('ο διακόπτης του μενού δεν δηλώνεται όπου δεν μπορεί να κάνει τίποτα', () => {
+    expect(src).toContain('!isNarrow && !coolMode)')
   })
 
   it('το hero δεν εμφανίζεται καθόλου σε στενή οθόνη', () => {

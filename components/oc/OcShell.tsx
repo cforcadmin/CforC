@@ -23,6 +23,7 @@ import OcSecurity from '@/components/oc/OcSecurity'
 import OcCorrections from '@/components/oc/OcCorrections'
 import type { OcOverviewData } from '@/lib/ocOverview'
 import { useNavMode } from '@/components/nav/useNavMode'
+import { useHeroController } from '@/components/HeroSmall'
 
 // OC categories. Chip style: first letter in a filled block, remainder in a
 // tinted panel — Inside Spaceman pattern, CforC identity (one hue per section).
@@ -280,6 +281,11 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
    */
   const isNarrow = useIsNarrow()
   const compact = heroCompact || isNarrow
+  /* Ο διακόπτης δανείζεται στο πάνω μενού. ΟΧΙ σε στενή οθόνη: εκεί η
+     συμπαγής προβολή είναι υποχρεωτική και το κουμπί δεν θα έκανε τίποτα —
+     ακριβώς όπως κρύβεται και η επαναφορά μέσα στη λωρίδα. */
+  useHeroController(heroCompact,
+    v => setHeroCompact(v === undefined ? !heroCompact : v), !isNarrow && !coolMode)
   // Εξαρτάται από το compact: στο restore το hero ΞΑΝΑμπαίνει στο DOM
   // και ο observer πρέπει να ξαναδεθεί
   // Εξαρτάται ΚΑΙ από το coolMode: στο Cool το hero δεν υπάρχει στο DOM,

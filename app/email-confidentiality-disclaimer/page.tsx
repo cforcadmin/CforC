@@ -3,6 +3,7 @@ import Navigation from '@/components/Navigation'
 import Footer from '@/components/Footer'
 import CookieConsent from '@/components/CookieConsent'
 import ScrollToTop from '@/components/ScrollToTop'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 export const metadata: Metadata = {
   title: 'Email Confidentiality Disclaimer | Culture for Change',
@@ -17,12 +18,15 @@ export default function EmailDisclaimerPage() {
       <main id="main-content">
         {/* Hero Section */}
         <section className="relative -bottom-20">
-          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-none dark:text-coral">
                 <div>EMAIL</div>
                 <div>DISCLAIMER</div>
               </h1>
+              </div>
             </div>
           </div>
         </section>

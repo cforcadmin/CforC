@@ -2650,3 +2650,75 @@ input[type="date"].oc-field { display: flex; align-items: center; }
   .wg-new { animation: none; }
   .wg-new-beam { display: none; }
 }
+
+/* ── ΜΙΚΡΟ HERO (κλάση `hero-sm` στη ρίζα — βλ. components/HeroSmall.tsx) ───
+   Το ίδιο μπλοκ κεφαλίδας είναι αντιγραμμένο σε 22 αρχεία. Αντί να πάρει το
+   καθένα δικό του μέγεθος, όλα σημαδεύονται με `site-hero` και σμικρύνονται
+   ΕΔΩ: η επόμενη διόρθωση γίνεται μία φορά.
+
+   Το `!important` δεν είναι τεμπελιά: οι τιμές που αντικαθιστά είναι
+   utilities του Tailwind πάνω στο ίδιο στοιχείο (`h-[25vh]`, `text-7xl`),
+   που έχουν την ίδια ειδικότητα και κερδίζουν με τη σειρά τους στο αρχείο. */
+
+html.hero-sm .site-hero {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-top: 0.7rem !important;
+  padding-bottom: 0.7rem !important;
+}
+
+html.hero-sm .site-hero h1 {
+  font-size: clamp(1.05rem, 2.1vw, 1.55rem) !important;
+  line-height: 1.15 !important;
+}
+
+/* Οι δίστιχοι τίτλοι («ΠΟΛΙΤΙΚΗ» / «ΑΠΟΡΡΗΤΟΥ») γίνονται ΜΙΑ γραμμή: αλλιώς
+   η κεφαλίδα «μικραίνει» αλλά κρατά δύο σειρές και κερδίζει ελάχιστο ύψος. */
+html.hero-sm .site-hero h1 > div:not([class]) { display: inline; }
+/* Η αρχική σελίδα έχει μέσα στον τίτλο ένα `flex` κουτί με τη λέξη που
+   εναλλάσσεται. Σκέτο `inline` του έπαιρνε το flex και η λέξη ΕΞΑΦΑΝΙΖΟΤΑΝ:
+   έμενε «CULTURE FOR» και μια τελεία. Μένει flex, αλλά στην ίδια γραμμή. */
+html.hero-sm .site-hero h1 > div[class*="flex"] { display: inline-flex; vertical-align: baseline; }
+/* ΚΕΝΟ ΜΕ ΠΕΡΙΘΩΡΙΟ, ΟΧΙ ΜΕ ::before: πάνω σε στοιχείο `inline-flex` το
+   ψευδοστοιχείο γίνεται ΠΑΙΔΙ του flex και το κενό χάνεται — «CULTUREFOR». */
+html.hero-sm .site-hero h1 > div + div { margin-left: 0.3em; }
+/* Κανένας τίτλος κεφαλίδας δεν χρησιμοποιεί πια <br> — ο μόνος που το
+   έκανε έγινε δύο <div>, όπως όλοι οι άλλοι δίστιχοι. Ο κανόνας μένει ως
+   δίχτυ για ό,τι προστεθεί αύριο, ΜΕ κενό: σκέτο `display:none` κολλάει τις
+   δύο λέξεις («ΑΝΑΖΗΤΗΣΗΜΕΛΩΝ»). */
+html.hero-sm .site-hero h1 br { display: none; }
+html.hero-sm .site-hero h1 br + * { margin-left: 0.3em; }
+
+/* Ό,τι άλλο ζει μέσα στην κεφαλίδα μικραίνει μαζί — υπότιτλοι, πλακέτες,
+   κουμπιά και φίλτρα — αλλιώς ο τίτλος θα ήταν μικρότερος από τα χειριστήριά
+   του και η κεφαλίδα θα έμοιαζε χαλασμένη αντί για μικρή. */
+html.hero-sm .site-hero p { font-size: 0.78rem !important; line-height: 1.3 !important; }
+html.hero-sm .site-hero button,
+html.hero-sm .site-hero a[class*="rounded-full"],
+html.hero-sm .site-hero span[class*="rounded-full"] {
+  font-size: 0.72rem !important;
+}
+
+/* Το κουμπί προσβασιμότητας κάθεται απόλυτα τοποθετημένο μέσα στην κεφαλίδα
+   και σε μερικές σελίδες το κλιμακώνει inline style με το σκρολ — γι' αυτό
+   χρειάζεται ΟΛΟΚΛΗΡΟ το transform, μαζί με το κεντράρισμα. */
+html.hero-sm .site-hero > div[class*="absolute"][class*="right-"] {
+  transform: translateY(-50%) scale(0.7) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.hero-sm .site-hero { transition: none !important; }
+}
+
+/* Στη μικρή κεφαλίδα το κουμπί επαναφοράς μικραίνει μαζί με τον τίτλο —
+   ένα κουμπί 36px δίπλα σε γράμματα 1,2rem θα ήταν το μεγαλύτερο πράγμα
+   της γραμμής. */
+html.hero-sm .site-hero .hero-small-btn { width: 1.75rem; height: 1.75rem; }
+html.hero-sm .site-hero .hero-small-btn svg { width: 0.85rem; height: 0.85rem; }
+
+/* ΜΙΑ ΚΕΦΑΛΙΔΑ ΔΕΝ ΕΧΕΙ ΣΤΑΘΕΡΟ ΥΨΟΣ: ο χάρτης χτίζεται με `pt-24`, που
+   ΔΕΝ είναι διακόσμηση — είναι ο χώρος που περνά κάτω από τη σταθερή μπάρα
+   πλοήγησης. Μηδενίζοντάς τον, ο τίτλος «ΧΑΡΤΗΣ ΜΕΛΩΝ CforC» χωνόταν πίσω
+   από το μενού και δεν φαινόταν καθόλου. (Μετρημένο: h1 στα 11px από την
+   κορυφή, με μπάρα 80px.) */
+html.hero-sm .site-hero[class*="pt-"] { padding-top: 5.25rem !important; }

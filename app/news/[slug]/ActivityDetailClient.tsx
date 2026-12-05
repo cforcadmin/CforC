@@ -18,6 +18,7 @@ import LocalizedArticle from '@/components/LocalizedArticle'
 import NewsFlipCard from '@/components/shared/NewsFlipCard'
 import { AccessibilityButton } from '@/components/AccessibilityMenu'
 import { renderBlocks, extractTextFromBlocks } from '@/lib/renderBlocks'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 function ActivityDetailPageContent({ initialActivity }: { initialActivity?: any }) {
   const params = useParams()
@@ -154,11 +155,14 @@ function ActivityDetailPageContent({ initialActivity }: { initialActivity?: any 
       <main>
         {/* Hero Section */}
         <section className="relative -bottom-20">
-          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight dark:text-coral">
                 <LocalizedText text={activity.Title} engText={activity.EngTitle} />
               </h1>
+              </div>
             </div>
 
             {/* Accessibility Menu Trigger Button */}

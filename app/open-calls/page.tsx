@@ -11,6 +11,7 @@ import ScrollToTop from '@/components/ScrollToTop'
 import OpenCallsContent from '@/components/OpenCallsContent'
 import { AccessibilityButton } from '@/components/AccessibilityMenu'
 import { useAuth } from '@/components/AuthProvider'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 const memberNavItems = [
   { label: 'Προφίλ', href: '/profile' },
@@ -63,11 +64,14 @@ export default function OpenCallsPage() {
       <main id="main-content">
         {/* Hero Section */}
         <section className="relative -bottom-20">
-          <div className={`bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 ${user ? 'min-h-[25vh] py-10' : 'h-[25vh]'} flex items-center rounded-b-3xl relative z-10`}>
+          <div className={`bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero ${user ? 'min-h-[25vh] py-10' : 'h-[25vh]'} flex items-center rounded-b-3xl relative z-10`}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-none dark:text-coral">
                 <div>ΑΝΟΙΧΤΕΣ ΠΡΟΣΚΛΗΣΕΙΣ</div>
               </h1>
+              </div>
               {user && (
                 <div className="flex flex-wrap gap-2">
                   {memberNavItems.map((item) => (

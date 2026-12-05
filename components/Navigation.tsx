@@ -22,6 +22,7 @@ import NavModeSwitch from './nav/NavModeSwitch'
 import { mapLabel } from './nav/navItems'
 import CoolNav from './nav/CoolNav'
 import { useNavMode } from './nav/useNavMode'
+import { HeroSmallNavButton } from '@/components/HeroSmall'
 
 interface NavigationProps {
   variant?: 'default' | 'members'
@@ -313,6 +314,8 @@ export default function Navigation({ variant = 'default' }: NavigationProps) {
                 </svg>
               )}
             </button>
+            {/* Μικρή κεφαλίδα — ανάμεσα στο θέμα και στο στυλ */}
+            <HeroSmallNavButton buttonClassName="p-2 rounded-full hover:bg-white/20 transition-colors flex items-center justify-center" />
             {/* Στυλ μενού — παρών και στο Classic ώστε να υπάρχει έξοδος */}
             <NavModeSwitch align="left" buttonClassName="p-2 rounded-full hover:bg-white/20 transition-colors flex items-center justify-center" />
             {/* Navigation links wrapped in nav element */}
@@ -656,6 +659,7 @@ export default function Navigation({ variant = 'default' }: NavigationProps) {
             </nav>
             <div className="pt-2 flex items-center gap-3">
               <LanguageSwitcher />
+              <HeroSmallNavButton buttonClassName="p-2 rounded-full hover:bg-white/20 transition-colors flex items-center justify-center" />
               <NavModeSwitch align="left" buttonClassName="p-2 rounded-full hover:bg-white/20 transition-colors flex items-center justify-center" />
             </div>
           </div>

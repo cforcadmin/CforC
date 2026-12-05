@@ -10,6 +10,7 @@ import { AccessibilityButton } from '@/components/AccessibilityMenu'
 import CookiesBody from '@/components/policy-cool/CookiesBody'
 import { PolicyCoolRoute } from '@/components/policy-cool/PolicyCoolPage'
 import { useNavMode } from '@/components/nav/useNavMode'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 export default function CookiesPage() {
   const { mode } = useNavMode()
@@ -47,12 +48,15 @@ export default function CookiesPage() {
       <main id="main-content">
         {/* Hero Section */}
         <section className="relative -bottom-20">
-          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-none dark:text-coral">
                 <div>ΠΟΛΙΤΙΚΗ</div>
                 <div>COOKIES</div>
               </h1>
+              </div>
             </div>
 
             {/* Accessibility Menu Trigger Button */}

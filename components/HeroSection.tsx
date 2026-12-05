@@ -4,6 +4,7 @@ import { readFlag } from "@/lib/clientFlags";
 import { useState, useEffect, useRef } from "react";
 import { AccessibilityButton } from "./AccessibilityMenu";
 import WordCycle from "./WordCycle";
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 const rotatingTexts = ["CHANGE", "INNOVATION", "PROGRESS", "CREATION"];
 
@@ -80,11 +81,13 @@ export default function HeroSection() {
     // που έχει μόνο φούσκες. Το κόψιμο δεν αλλάζει τίποτα ορατό στα άλλα.
     <section className="relative -bottom-20 overflow-hidden">
       {/* Orange Card with Rotating Text - 25% viewport height */}
-      <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+      <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
           {/* Στο πνεύμα του λογότυπου: βαρύτερο βάρος (η Roboto Flex είναι
               variable ως το 1000) και ελαφρύ «πάτημα» στο ύψος με scaleY —
               το transform δεν αγγίζει το layout, μόνο το σχήμα των γραμμάτων. */}
+          <div className="hero-title-row flex items-baseline gap-3">
+            <HeroSmallButton />
           <h1
             className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl leading-none dark:text-coral"
             style={{ fontWeight: 850, transform: 'scaleY(0.86)', transformOrigin: 'left center', letterSpacing: '0.01em' }}
@@ -96,6 +99,7 @@ export default function HeroSection() {
               <WordCycle words={rotatingTexts} hold={700} dur={600} />
             </div>
           </h1>
+          </div>
         </div>
 
         {/* Accessibility Menu Trigger Button */}

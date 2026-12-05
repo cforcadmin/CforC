@@ -29,6 +29,7 @@ import { NAV_ITEMS, mapLabel } from './navItems'
 import { getFeaturedProjects } from '@/lib/strapi'
 import type { Project, StrapiResponse } from '@/lib/types'
 import { useTranslation } from '../TranslationProvider'
+import { HeroSmallNavButton } from '@/components/HeroSmall'
 
 // Διαχωριστικές γραμμές: διαφορετική απόχρωση γκρι ανά κολόνα — σκούρες
 // στο φωτεινό θέμα, ανοιχτές στο σκοτεινό, πάντα ορατές πάνω στο πορτοκαλί
@@ -292,6 +293,7 @@ export default function CoolNav() {
             )}
           </button>
 
+          <HeroSmallNavButton buttonClassName={iconBtn} />
           <NavModeSwitch align="left" buttonClassName={iconBtn} />
         </div>
 

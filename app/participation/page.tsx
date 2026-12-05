@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { AccessibilityButton } from '@/components/AccessibilityMenu'
 import Image from 'next/image'
 import { useNavMode } from '@/components/nav/useNavMode'
+import { HeroSmallButton } from '@/components/HeroSmall'
 
 function ParticipationContent() {
   const { mode } = useNavMode()
@@ -76,11 +77,14 @@ function ParticipationContent() {
         </section>
         ) : (
         <section className="relative -bottom-20">
-          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 h-[25vh] flex items-center rounded-b-3xl relative z-10">
+          <div className="bg-coral dark:bg-gradient-to-r dark:from-gray-800 dark:to-gray-900 site-hero h-[25vh] flex items-center rounded-b-3xl relative z-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+              <div className="hero-title-row flex items-baseline gap-3">
+                <HeroSmallButton />
               <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-none dark:text-coral">
                 ΘΕΛΩ ΝΑ ΓΙΝΩ ΜΕΛΟΣ
               </h1>
+              </div>
             </div>
 
             {/* Accessibility Menu Trigger Button */}
