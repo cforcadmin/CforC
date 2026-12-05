@@ -20,8 +20,18 @@ export interface PillTab {
 
 import { TRACK, trackTabCls } from '@/components/shared/controlTokens'
 
+/**
+ * Το ΣΧΗΜΑ του χαπιού, χωρίς χρώμα.
+ *
+ * Βγήκε χωριστά όταν η κεφαλίδα του «Σχετικά με εμάς» χρειάστηκε τα ίδια
+ * χάπια πάνω σε ΚΟΡΑΛΛΙ φόντο: εκεί το κοραλλί «επιλεγμένο» γίνεται αόρατο.
+ * Μοιράζεται το σχήμα, αλλάζει μόνο ό,τι πρέπει.
+ */
+export const PILL_SHAPE =
+  'inline-flex items-center min-h-9 px-3 rounded-full text-xs font-bold tracking-wide transition-colors'
+
 export const pillCls = (selected: boolean) =>
-  `inline-flex items-center min-h-9 px-3 rounded-full text-xs font-bold tracking-wide transition-colors ${
+  `${PILL_SHAPE} ${
     selected
       ? 'bg-coral text-white'
       : 'bg-gray-100 dark:bg-gray-700 text-charcoal dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'

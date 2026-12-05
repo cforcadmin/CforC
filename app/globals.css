@@ -2693,11 +2693,20 @@ html.hero-sm .site-hero h1 br + * { margin-left: 0.3em; }
    κουμπιά και φίλτρα — αλλιώς ο τίτλος θα ήταν μικρότερος από τα χειριστήριά
    του και η κεφαλίδα θα έμοιαζε χαλασμένη αντί για μικρή. */
 html.hero-sm .site-hero p { font-size: 0.78rem !important; line-height: 1.3 !important; }
-html.hero-sm .site-hero button,
-html.hero-sm .site-hero a[class*="rounded-full"],
+/* Η αυλάκα του «Σχετικά με εμάς» εξαιρείται: είναι το ΙΔΙΟ χειριστήριο με
+   των τευχών, και μικραίνοντας το κείμενό της θα έπαυε να είναι. */
+html.hero-sm .site-hero button:not(.glass-track-item),
+html.hero-sm .site-hero a[class*="rounded-full"]:not(.glass-track-item),
 html.hero-sm .site-hero span[class*="rounded-full"] {
   font-size: 0.72rem !important;
 }
+
+/* ΟΛΑ ΤΑ ΣΤΟΙΧΕΙΑ ΤΗΣ ΣΕΙΡΑΣ ΣΤΟΝ ΙΔΙΟ ΑΞΟΝΑ — ΜΟΝΟ ΣΤΗ ΜΙΚΡΗ ΚΕΦΑΛΙΔΑ.
+   Στη μεγάλη, η σειρά είναι `items-baseline` ώστε το κουμπί να κάθεται στη
+   βάση του πρώτου γράμματος. Στη μικρή, δίπλα στον τίτλο στέκει η αυλάκα,
+   που είναι ΚΟΥΤΙ και όχι γράμμα: με στοίχιση στη γραμμή βάσης προεξέχει
+   κάτω από τον τίτλο. Εκεί τα κέντρα μπαίνουν σε μία γραμμή. */
+html.hero-sm .site-hero .hero-title-row { align-items: center !important; }
 
 /* Το κουμπί προσβασιμότητας κάθεται απόλυτα τοποθετημένο μέσα στην κεφαλίδα
    και σε μερικές σελίδες το κλιμακώνει inline style με το σκρολ — γι' αυτό
@@ -2722,3 +2731,16 @@ html.hero-sm .site-hero .hero-small-btn svg { width: 0.85rem; height: 0.85rem; }
    από το μενού και δεν φαινόταν καθόλου. (Μετρημένο: h1 στα 11px από την
    κορυφή, με μπάρα 80px.) */
 html.hero-sm .site-hero[class*="pt-"] { padding-top: 5.25rem !important; }
+
+/* Ό,τι εμφανίζεται ΜΟΝΟ στη μικρή κεφαλίδα — π.χ. οι τέσσερις σελίδες του
+   «Σχετικά με εμάς», που παίρνουν τον χώρο που ελευθερώνει ο τίτλος. */
+.hero-sm-only { display: none !important; }
+html.hero-sm .hero-sm-only { display: inline-flex !important; }
+
+/* ΣΤΟ ΚΙΝΗΤΟ Η ΛΩΡΙΔΑ ΣΠΑΕΙ ΣΕ ΔΥΟ ΣΕΙΡΕΣ ΚΑΙ Η ΔΕΥΤΕΡΗ ΠΕΡΝΑΕΙ ΚΑΤΩ ΑΠΟ ΤΟ
+   ΚΟΥΜΠΙ ΠΡΟΣΒΑΣΙΜΟΤΗΤΑΣ, που είναι κεντραρισμένο δεξιά. Ο χώρος του
+   κρατιέται ρητά — στη μεγάλη κεφαλίδα δεν χρειάζεται, γιατί ο τίτλος
+   είναι μία γραμμή στο ύψος του. */
+@media (max-width: 640px) {
+  html.hero-sm .site-hero .max-w-7xl { padding-right: 4.75rem !important; }
+}
