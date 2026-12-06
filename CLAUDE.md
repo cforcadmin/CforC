@@ -316,6 +316,12 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 ## Common Gotchas
 
 1. **Strapi v5 Breaking Changes**: No `attributes` wrapper, explicit media population required. **API uses `documentId` (not numeric `id`) for single-entry operations** (GET/PUT/DELETE). When writing scripts, first fetch all entries to build an `id → documentId` map, then use `documentId` in API paths (e.g. `/api/open-calls/${documentId}`)
+1b. **Εξαίρεση: η συλλογή `members` θέλει ΑΡΙΘΜΗΤΙΚΟ `id` στο PUT.**
+   Έχει δικό της controller με `entityService.update(..., ctx.params.id)`.
+   Με `documentId` απαντά γενικό **500** που μοιάζει με πεσμένο Strapi.
+   Πριν γράψεις script που ενημερώνει μέλη, διάβασε το `patterns.md` της
+   μνήμης του έργου — ο κανόνας ήταν ήδη εκεί από τον Αύγουστο 2026 και
+   τα 97 μέλη απέτυχαν επειδή δεν τον κοίταξα (6/12/2026).
 2. **Greek Text Handling**: Use Greek locale for uppercasing/lowercasing (`toLocaleUpperCase('el')`)
 3. **Auth Cookie Domain**: Cookies must match deployment domain (localhost vs production)
 4. **Google Translate**: Don't wrap entire page in `notranslate` - be selective
