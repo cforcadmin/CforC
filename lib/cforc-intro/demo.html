@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CforC intro — demo</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #F5F0EB; color: #2D2D2D; font-family: "Arial Nova", Arial, system-ui, sans-serif; display: grid; place-items: center; }
+  main { text-align: center; padding: 2rem; }
+  h1 { font-size: 1.5rem; text-transform: uppercase; letter-spacing: .02em; }
+  p { line-height: 1.6; max-width: 34rem; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; margin-top: 1.5rem; }
+  button { min-height: 2.75rem; padding: 0 1.25rem; border-radius: 999px; border: 1px solid #2D2D2D; background: #fff; color: #2D2D2D; font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #FF6B47; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CforC — εισαγωγή πρώτης επίσκεψης</h1>
+  <p>Παίξε κάθε σκηνή. Το demo αγνοεί τον έλεγχο πρώτης επίσκεψης. Άνοιξέ το μέσα από έναν τοπικό server (π.χ. <code>npx serve .</code>), όχι ως αρχείο.</p>
+  <div class="row">
+    <button type="button" data-scene="scratchboard">1 · Scratchboard (10″)</button>
+    <button type="button" data-scene="map">6 · Χάρτης (10″)</button>
+    <button type="button" data-scene="shop">8b · Κατάστημα (8″)</button>
+  </div>
+</main>
+<script type="module">
+  import { mountIntro } from './intro.js';
+  document.querySelectorAll('[data-scene]').forEach(function (b) {
+    b.addEventListener('click', function () { mountIntro({ scene: b.dataset.scene, force: true, firstVisitOnly: false, logoSrc: './cforc-logo.svg' }); });
+  });
+</script>
+</body>
+</html>

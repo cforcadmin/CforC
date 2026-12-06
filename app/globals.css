@@ -2744,3 +2744,15 @@ html.hero-sm .hero-sm-only { display: inline-flex !important; }
 @media (max-width: 640px) {
   html.hero-sm .site-hero .max-w-7xl { padding-right: 4.75rem !important; }
 }
+
+/* Η οθόνη βάφεται κρεμ ώσπου να στηθεί η εισαγωγή, ώστε να μη φανεί η
+   αρχική για ένα κλάσμα δευτερολέπτου. Την κλάση τη βάζει το inline
+   script του layout και τη σβήνει το mountIntro — ακόμη κι όταν
+   αποφασίσει να ΜΗΝ παίξει, αλλιώς η σελίδα θα έμενε κρεμ για πάντα. */
+html.cforc-intro-pending::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: #F5F0EB;
+  z-index: 2147482999;
+}

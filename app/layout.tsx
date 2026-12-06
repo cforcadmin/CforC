@@ -74,8 +74,35 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="el" className={foundersGrotesk.variable}>
+    /* suppressHydrationWarning ΜΟΝΟ εδώ, και για συγκεκριμένο λόγο: το
+       inline script πιο κάτω προσθέτει την κλάση `cforc-intro-pending`
+       στο <html> ΠΡΙΝ ενυδατώσει η React — αυτό είναι το νόημά του, να
+       προλάβει τη ζωγραφική. Η React βλέπει className που δεν έστειλε ο
+       server και το αναφέρει ως ασυμφωνία. Ισχύει για τα γνωρίσματα
+       ΑΥΤΟΥ του στοιχείου μόνο, όχι για τα παιδιά του. */
+    <html lang="el" className={foundersGrotesk.variable} suppressHydrationWarning>
       <body>
+        {/* ΑΠΟΦΥΓΗ ΑΝΑΛΑΜΠΗΣ ΤΗΣ ΑΡΧΙΚΗΣ.
+            Η ενυδάτωση αργεί λίγο, οπότε ο επισκέπτης προλαβαίνει να δει
+            την αρχική πριν την καλύψει η εισαγωγή. Αυτό το script τρέχει
+            ΣΥΓΧΡΟΝΑ κατά την ανάγνωση του HTML — πριν ζωγραφιστεί
+            οτιδήποτε — και βάφει την οθόνη κρεμ αν πρόκειται να παίξει.
+            ΔΕΝ είναι <Script> του Next: εκείνο εκτελείται αργότερα, που
+            είναι ακριβώς το πρόβλημα που λύνουμε εδώ.
+            Οι τρεις έλεγχοι είναι οι ΙΔΙΟΙ με του mountIntro — αν
+            αποκλίνουν, η οθόνη μένει κρεμ πάνω σε εισαγωγή που δεν ήρθε
+            ποτέ. Το ίδιο το mountIntro σβήνει την κλάση μόλις αποφασίσει. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(location.pathname==='/'" +
+              "&&localStorage.getItem('cforc-intro-off')!=='1'" +
+              "&&(parseInt(localStorage.getItem('cforc-intro-plays')||'0',10)||0)<3" +
+              "&&!matchMedia('(prefers-reduced-motion: reduce)').matches" +
+              "&&!document.documentElement.classList.contains('accessibility-pause-animations')" +
+              "){document.documentElement.classList.add('cforc-intro-pending')}}catch(e){}",
+          }}
+        />
         <Script
           id="organization-jsonld"
           type="application/ld+json"
