@@ -2,8 +2,6 @@
 
 import { useEffect } from 'react';
 import type { IntroScene } from '../intro';
-// ΠΡΟΣΩΡΙΝΟ — ΑΦΑΙΡΕΣΗ ΜΑΖΙ ΜΕ ΤΟ <IntroTestPanel /> ΠΑΡΑΚΑΤΩ
-import IntroTestPanel from './IntroTestPanel';
 
 type Props = {
   /**
@@ -46,6 +44,5 @@ export default function IntroOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ΠΡΟΣΩΡΙΝΟ — ΑΦΑΙΡΕΣΗ ΜΑΖΙ ΜΕ ΤΟ import ΠΑΡΑΠΑΝΩ
-  return <IntroTestPanel />;
+  return null;
 }
