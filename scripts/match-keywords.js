@@ -155,7 +155,13 @@ async function runImport() {
     const keywords = normalize(row.keywords)
     if (!keywords) { skipped++; console.log(`— ${member.Name}: κενό, παραλείπεται`); continue }
     if (DRY) { ok++; console.log(`${member.Name} → ${keywords}`); continue }
-    const res = await fetch(`${STRAPI}/api/members/${member.documentId}`, {
+    /* ΑΡΙΘΜΗΤΙΚΟ id, ΟΧΙ documentId — ΜΟΝΟ ΓΙΑ ΤΑ ΜΕΛΗ.
+       Η συλλογή member έχει δικό της controller που καλεί
+       entityService.update(..., ctx.params.id): δέχεται ΜΟΝΟ το αριθμητικό
+       id. Με documentId απαντά γενικό 500 που μοιάζει με πεσμένο Strapi —
+       και τα 97 μέλη απέτυχαν έτσι την πρώτη φορά. Είναι το ΑΝΤΙΘΕΤΟ του
+       γενικού κανόνα της v5, που ισχύει σε κάθε ΑΛΛΗ συλλογή. */
+    const res = await fetch(`${STRAPI}/api/members/${member.id}`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', Authorization: `Bearer ${TOKEN}` },
       body: JSON.stringify({ data: { MatchKeywords: keywords } }),
