@@ -8,6 +8,7 @@ import Footer from '@/components/Footer'
 import EditableField from '@/components/profile/EditableField'
 import RichTextEditor from '@/components/profile/RichTextEditor'
 import FieldsOfWorkSelector from '@/components/profile/FieldsOfWorkSelector'
+import CollaboratorsSection from '@/components/profile/CollaboratorsSection'
 import CityAutocomplete from '@/components/profile/CityAutocomplete'
 import EditableImage from '@/components/profile/EditableImage'
 import EditableMultipleImages from '@/components/profile/EditableMultipleImages'
@@ -34,6 +35,7 @@ import { useHeroController } from '@/components/HeroSmall'
 
 const DASHBOARD_SECTIONS = [
   { key: 'profile', label: 'Προφίλ', heroTitle: 'ΤΟ ΠΡΟΦΙΛ ΜΟΥ' },
+  { key: 'collaborators', label: 'Πιθανοί Συνεργάτες', heroTitle: 'ΠΙΘΑΝΟΙ ΣΥΝΕΡΓΑΤΕΣ' },
   { key: 'open-calls', label: 'Ανοιχτές Προσκλήσεις', heroTitle: 'ΑΝΟΙΧΤΕΣ ΠΡΟΣΚΛΗΣΕΙΣ' },
   { key: 'educational', label: 'Εκπαιδευτικό Υλικό', heroTitle: 'ΕΚΠΑΙΔΕΥΤΙΚΟ ΥΛΙΚΟ' },
   { key: 'networks', label: 'Δίκτυα / Κοινότητες', heroTitle: 'ΔΙΚΤΥΑ / ΚΟΙΝΟΤΗΤΕΣ' },
@@ -56,7 +58,7 @@ type SectionKey = (typeof DASHBOARD_SECTIONS)[number]['key']
  * Ως σύνολο, η παράλειψη είναι ορατή σε ένα σημείο.
  */
 const IMPLEMENTED_SECTIONS = new Set<SectionKey>([
-  'profile', 'open-calls', 'newsletters', 'educational',
+  'profile', 'collaborators', 'open-calls', 'newsletters', 'educational',
   'networks', 'working-groups', 'pocket-guide', 'library', 'events', 'expenses',
 ])
 
@@ -979,6 +981,17 @@ export default function ProfilePage() {
                 value={formData.FieldsOfWork}
                 onChange={(value) => handleFieldChange('FieldsOfWork', value)}
               />
+              {/* ΤΟ ΚΟΥΜΠΙ ΖΕΙ ΔΙΠΛΑ ΣΤΗΝ ΑΙΤΙΑ ΤΟΥ. Οι προτάσεις βγαίνουν
+                  από ΑΥΤΑ τα πεδία: με το κουμπί εδώ, η σχέση «τι δήλωσα →
+                  ποιους βρίσκω» είναι ορατή χωρίς να την εξηγήσει κανείς. */}
+              <button
+                type="button"
+                onClick={() => { setActiveSection('collaborators'); window.scrollTo({ top: 0 }) }}
+                className="mt-3 inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-charcoal dark:text-white text-sm font-bold transition-colors"
+              >
+                Βρες συνεργάτες
+                <span aria-hidden="true">→</span>
+              </button>
     </>
   )
   const phoneEditor = (
@@ -1665,6 +1678,18 @@ export default function ProfilePage() {
         {activeSection === 'open-calls' && (
           <div className={coolMode ? 'pt-10 cool-flush' : 'pt-20'}>
             <OpenCallsContent />
+          </div>
+        )}
+
+        {activeSection === 'collaborators' && (
+          <div className={coolMode ? 'pt-10 cool-flush' : 'pt-20'}>
+            {/* Το ΑΠΟΘΗΚΕΥΜΕΝΟ μέλος, όχι το `formData`: οι προτάσεις
+                αντανακλούν ό,τι έχει σωθεί, αλλιώς θα άλλαζαν ενώ γράφει */}
+            <CollaboratorsSection
+              me={user as any}
+              cool={coolMode}
+              onEditFields={() => { setActiveSection('profile'); window.scrollTo({ top: 0 }) }}
+            />
           </div>
         )}
 

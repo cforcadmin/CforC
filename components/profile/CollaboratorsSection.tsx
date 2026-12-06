@@ -1,0 +1,256 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import MemberFlipCard from '@/components/shared/MemberFlipCard'
+import LoadingIndicator from '@/components/LoadingIndicator'
+import { getMembers } from '@/lib/strapi'
+import {
+  buildMatchIndex,
+  countDomains,
+  findByDomain,
+  findBySubcategory,
+  unmatchedValues,
+  type MatchableMember,
+  type MatchReason,
+} from '@/lib/memberMatch'
+
+/**
+ * ΠΙΘΑΝΟΙ ΣΥΝΕΡΓΑΤΕΣ — ΟΧΙ «ΟΜΟΙΑ ΜΕΛΗ».
+ *
+ * Η λογική ζει ΟΛΗ στο `lib/memberMatch.ts` (με δικά του τεστ). Εδώ μένει
+ * μόνο η οθόνη, και η οθόνη έχει ΕΝΑ καθήκον πέρα από το να δείξει κάρτες:
+ * να λέει ΓΙΑΤΙ. Μια λίστα προσώπων χωρίς αιτιολογία είναι μαντεία — ο
+ * άνθρωπος δεν μπορεί να κρίνει ούτε να διορθώσει τίποτα. Με τους λόγους
+ * ορατούς, η πρόταση γίνεται ελέγξιμη: «κοινός τομέας οι Χωρικές
+ * Πρακτικές, εσύ placemaking, αυτή κληρονομιά».
+ *
+ * ΚΑΝΕΝΑ ΠΟΣΟΣΤΟ. Η βαθμολογία καθορίζει ΣΕΙΡΑ και μένει εσωτερική: ένα
+ * «87% ταίριασμα» είναι ψευδοακρίβεια που κανείς δεν μπορεί να ελέγξει.
+ *
+ * ΟΙ ΕΤΙΚΕΤΕΣ ΕΙΝΑΙ ΣΥΝΔΕΣΜΟΙ. Κάθε πεδίο οδηγεί στο `/members?field=…`,
+ * που η σελίδα μελών ΗΔΗ διαβάζει — καμία νέα διαδρομή, καμία νέα οθόνη.
+ */
+
+/** Πόσες προτάσεις ΑΝΑ ΔΗΛΩΜΕΝΟ ΠΕΔΙΟ — πέντε πεδία δίνουν έως 15 */
+const PER_FIELD = 3
+
+const fieldHref = (value: string) => `/members?field=${encodeURIComponent(value)}`
+
+function ReasonChips({ reason }: { reason: MatchReason }) {
+  return (
+    <div className="mt-3 space-y-1.5">
+      {/* Ο τομέας ΔΕΝ επαναλαμβάνεται εδώ: είναι ο τίτλος της ομάδας, λίγα
+          pixel πιο πάνω. Η κάρτα δείχνει μόνο τι ΔΙΑΦΕΡΕΙ μέσα του. */}
+      {reason.proven ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {reason.mine.slice(0, 2).map(f => (
+            <Link key={`m-${f}`} href={fieldHref(f)}
+              className="inline-flex items-center min-h-7 px-2.5 rounded-full bg-gray-100 dark:bg-gray-700 text-charcoal dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+              {f}
+            </Link>
+          ))}
+          <span aria-hidden="true" className="text-charcoal dark:text-white font-bold">←→</span>
+          {reason.theirs.slice(0, 2).map(f => (
+            <Link key={`t-${f}`} href={fieldHref(f)}
+              className="inline-flex items-center min-h-7 px-2.5 rounded-full bg-coral/15 dark:bg-coral/25 text-charcoal dark:text-white hover:bg-coral/30 transition-colors">
+              {f}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        /* ΧΩΡΙΣ ΑΠΟΔΕΙΞΗ, ΧΩΡΙΣ ΙΣΧΥΡΙΣΜΟ. Κάποιος από τους δύο δήλωσε
+           σκέτο τομέα: δεν ξέρουμε ότι οι τέχνες διαφέρουν, και η οθόνη
+           δεν το λέει. */
+        <p className="text-xs text-gray-600 dark:text-gray-300">
+          Δεν έχουν δηλωθεί συγκεκριμένες πρακτικές μέσα στον τομέα
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface Props {
+  /** Το συνδεδεμένο μέλος όπως είναι ΑΠΟΘΗΚΕΥΜΕΝΟ — όχι η φόρμα */
+  me: MatchableMember | null
+  /** Πηγαίνει στην επεξεργασία των πεδίων, για το κενό μήνυμα */
+  onEditFields?: () => void
+  cool?: boolean
+}
+
+export default function CollaboratorsSection({ me, onEditFields, cool }: Props) {
+  const [members, setMembers] = useState<MatchableMember[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    getMembers()
+      .then(res => { if (alive) setMembers((res?.data || []) as MatchableMember[]) })
+      .catch(() => { if (alive) setFailed(true) })
+    return () => { alive = false }
+  }, [])
+
+  const groups = useMemo(() => {
+    if (!me || !members) return []
+    return findByDomain(buildMatchIndex(members), me, PER_FIELD)
+  }, [me, members])
+
+  /* ΟΙ ΟΜΟΤΕΧΝΟΙ ΜΠΑΙΝΟΥΝ ΜΕΤΑ, ΚΑΙ ΠΑΙΡΝΟΥΝ ΟΣΟΥΣ ΠΕΡΙΣΣΕΨΑΝ. Η σειρά
+     υπολογισμού είναι μέρος του νοήματος: η συμπληρωματικότητα είναι το
+     ζητούμενο της οθόνης, η ομοτεχνία το συμπλήρωμα. Κανείς δύο φορές. */
+  const peers = useMemo(() => {
+    if (!me || !members) return []
+    const shown = new Set(groups.flatMap(g => g.matches.map(m => m.member.id)))
+    return findBySubcategory(buildMatchIndex(members), me, PER_FIELD, shown)
+  }, [me, members, groups])
+
+  const total = groups.reduce((n, g) => n + g.matches.length, 0)
+  const unmatched = useMemo(() => (me ? unmatchedValues(me) : []), [me])
+
+  const myDomains = me ? countDomains(me) : 0
+
+  /* ΤΟ ΚΕΝΟ ΔΕΝ ΕΙΝΑΙ ΣΦΑΛΜΑ — ΕΙΝΑΙ ΠΡΟΣΚΛΗΣΗ. Χωρίς δηλωμένα πεδία δεν
+     υπάρχει τίποτα να ταιριάξει· η οθόνη λέει τι λείπει και πού πατάς. */
+  if (me && myDomains === 0) {
+    return (
+      <div className="py-24 max-w-2xl mx-auto px-4 text-center">
+        <h2 className="text-2xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
+        <p className="text-charcoal dark:text-white mb-6">
+          Για να βρεθούν μέλη που συμπληρώνουν τη δουλειά σου, χρειάζονται τα
+          <strong> Πεδία Πρακτικής</strong> σου. Οι προτάσεις βγαίνουν από αυτά.
+        </p>
+        {onEditFields && (
+          <button type="button" onClick={onEditFields}
+            className="inline-flex items-center min-h-11 px-5 rounded-full bg-coral text-white font-bold hover:bg-coral-dark transition-colors">
+            Συμπλήρωσε τα πεδία σου
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className={`py-24 ${cool ? 'max-w-6xl mx-auto px-4' : 'max-w-7xl mx-auto px-4'}`}>
+      <div className="max-w-3xl mb-8">
+        <h2 className="text-2xl md:text-3xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
+        <p className="text-charcoal dark:text-white">
+          Μέλη που δουλεύουν στους <strong>ίδιους τομείς</strong> με εσένα, αλλά με
+          <strong> άλλη πρακτική</strong> — εκεί γεννιούνται οι συνεργασίες. Έως {PER_FIELD}
+          προτάσεις για κάθε Πεδίο Πρακτικής σου· πρώτα οι σπανιότεροι τομείς, και
+          μέσα σε καθέναν όσοι φέρνουν τις πιο ασυνήθιστες πρακτικές.
+        </p>
+      </div>
+
+      {/* ΤΟ ΠΕΔΙΟ ΠΟΥ ΔΕΝ ΜΕΤΡΑΕΙ ΠΡΕΠΕΙ ΝΑ ΤΟ ΞΕΡΕΙ. Το προφίλ δέχεται δικό
+          του κείμενο· η μηχανή ταιριάζει μόνο την ταξινομία. Χωρίς αυτή τη
+          γραμμή, ο άνθρωπος βλέπει πέντε πεδία και λιγότερες ομάδες και δεν
+          μπορεί να καταλάβει γιατί. */}
+      {unmatched.length > 0 && (
+        <p className="mb-6 text-sm text-charcoal dark:text-white">
+          <span className="font-bold">Εκτός ταξινομίας:</span>{' '}
+          {unmatched.map(v => `«${v}»`).join(', ')} — {unmatched.length === 1 ? 'δικό σου κείμενο, δεν' : 'δικά σου κείμενα, δεν'}{' '}
+          συμμετέχ{unmatched.length === 1 ? 'ει' : 'ουν'} στο ταίριασμα.
+          {onEditFields && (
+            <>{' '}
+              <button type="button" onClick={onEditFields} className="underline hover:text-coral">
+                Διάλεξε αντίστοιχο πεδίο από τη λίστα
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
+      {failed && (
+        <p className="text-sm text-charcoal dark:text-white mb-6">
+          Δεν φορτώθηκε η λίστα μελών. Δοκίμασε ανανέωση της σελίδας.
+        </p>
+      )}
+
+      {!members && !failed && <LoadingIndicator />}
+
+      {members && total === 0 && (
+        <p className="text-charcoal dark:text-white">
+          Δεν βρέθηκαν μέλη με κοινό τομέα — πρόσθεσε κι άλλα Πεδία Πρακτικής για
+          περισσότερες προτάσεις.
+        </p>
+      )}
+
+      {total > 0 && (
+        <>
+          {groups.map(group => (
+            <section key={group.domain} className="mb-14 last:mb-0">
+              {/* Ο ΤΙΤΛΟΣ ΕΙΝΑΙ Ο ΛΟΓΟΣ. Με τις κάρτες κάτω από το πεδίο που
+                  τις γέννησε, η αιτιολογία δεν χρειάζεται να επαναληφθεί σε
+                  κάθε κάρτα — μένουν μόνο οι τέχνες που διαφέρουν. */}
+              <div className="mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">
+                <h3 className="text-lg font-bold text-charcoal dark:text-white">
+                  <Link href={fieldHref(group.domain)} className="hover:text-coral transition-colors">
+                    {group.domain}
+                  </Link>
+                </h3>
+                {group.myFields.length > 0 && (
+                  <p className="text-xs text-charcoal dark:text-white mt-0.5">
+                    τα πεδία σου εδώ: {group.myFields.join(' · ')}
+                  </p>
+                )}
+              </div>
+              {/* ΜΙΚΡΟΤΕΡΕΣ ΚΑΡΤΕΣ ΑΠΟ ΤΗ ΣΕΛΙΔΑ ΜΕΛΩΝ. Η κάρτα δεν έχει δικό
+                  της πλάτος — γεμίζει το κελί· οι διπλάσιες στήλες τη
+                  μικραίνουν στο μισό. Εδώ η κάρτα είναι ΠΡΟΤΑΣΗ προς
+                  σάρωση, όχι προορισμός προς περιήγηση. */}
+              <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {group.matches.map(match => (
+                  <div key={match.member.id} className="flex flex-col">
+                    <MemberFlipCard member={match.member as any} cool={cool} />
+                    <ReasonChips reason={match.reasons[0]} />
+                    {match.keywords.length > 0 && (
+                      <p className="mt-1.5 text-xs text-charcoal dark:text-white">
+                        <span className="font-bold">Κοινά θέματα:</span> {match.keywords.slice(0, 3).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+          {peers.length > 0 && (
+            <div className="mt-4 pt-10 border-t-2 border-gray-200 dark:border-gray-700">
+              <h3 className="text-xl font-bold text-charcoal dark:text-white mb-1">Ίδια πρακτική με εσένα</h3>
+              <p className="text-sm text-charcoal dark:text-white mb-8 max-w-3xl">
+                Όχι συμπληρωματικοί — <strong>ομότεχνοι</strong>. Μία γραμμή για κάθε
+                δική σου πρακτική: ανταλλαγή τεχνικής, κοινά εργαλεία, από κοινού αιτήματα.
+              </p>
+              {peers.map(row => (
+                <section key={`${row.domain}:${row.sub}`} className="mb-10 last:mb-0">
+                  <div className="mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">
+                    <h4 className="text-base font-bold text-charcoal dark:text-white">
+                      <Link href={fieldHref(row.sub)} className="hover:text-coral transition-colors">{row.sub}</Link>
+                    </h4>
+                    <p className="text-xs text-charcoal dark:text-white mt-0.5">{row.domain}</p>
+                  </div>
+                  <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                    {row.matches.map(match => (
+                      <div key={match.member.id} className="flex flex-col">
+                        <MemberFlipCard member={match.member as any} cool={cool} />
+                        {match.keywords.length > 0 && (
+                          <p className="mt-1.5 text-xs text-charcoal dark:text-white">
+                            <span className="font-bold">Κοινά θέματα:</span> {match.keywords.slice(0, 3).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+
+          <p className="mt-8 text-sm text-gray-600 dark:text-gray-300">
+            Οι προτάσεις αλλάζουν όταν αλλάξεις τα Πεδία Πρακτικής σου.{' '}
+            <Link href="/members" className="underline hover:text-coral">Δες όλα τα μέλη</Link>
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
