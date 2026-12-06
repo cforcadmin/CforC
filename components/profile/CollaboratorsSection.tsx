@@ -11,6 +11,7 @@ import {
   findByDomain,
   findBySubcategory,
   unmatchedValues,
+  type Match,
   type MatchableMember,
   type MatchReason,
 } from '@/lib/memberMatch'
@@ -42,6 +43,11 @@ function ReasonChips({ reason }: { reason: MatchReason }) {
     <div className="mt-3 space-y-1.5">
       {/* Ο τομέας ΔΕΝ επαναλαμβάνεται εδώ: είναι ο τίτλος της ομάδας, λίγα
           pixel πιο πάνω. Η κάρτα δείχνει μόνο τι ΔΙΑΦΕΡΕΙ μέσα του. */}
+      {reason.shared.length > 0 && (
+        <p className="text-xs text-charcoal dark:text-white">
+          <span className="font-bold">Κοινή πρακτική:</span> {reason.shared.slice(0, 2).join(' · ')}
+        </p>
+      )}
       {reason.proven ? (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {reason.mine.slice(0, 2).map(f => (
@@ -76,6 +82,57 @@ interface Props {
   /** Πηγαίνει στην επεξεργασία των πεδίων, για το κενό μήνυμα */
   onEditFields?: () => void
   cool?: boolean
+}
+
+/**
+ * Η ΚΑΡΤΑ ΜΕ ΤΟ «ΓΙΑΤΙ;» — ΜΙΑ, ΓΙΑ ΚΑΙ ΤΙΣ ΔΥΟ ΕΝΟΤΗΤΕΣ.
+ *
+ * Τα κριτήρια ήταν μονίμως ανοιχτά και έπνιγαν την οθόνη: τρεις σειρές
+ * ετικετών κάτω από κάθε πρόσωπο, ίδιες στις μισές κάρτες, με αποτέλεσμα
+ * το μάτι να διαβάζει ταξινομία αντί για ανθρώπους. Η αιτιολόγηση ΔΕΝ
+ * φεύγει — ζητιέται. Όποιος ρωτήσει «γιατί αυτός;» παίρνει ακριβή
+ * απάντηση· όποιος σαρώνει, βλέπει πρόσωπα.
+ *
+ * Κάθε κάρτα κρατά ΔΙΚΗ της κατάσταση: άνοιγμα της μιας δεν ανοίγει τις
+ * άλλες, και το κλείσιμο δεν χάνει τη θέση σάρωσης.
+ */
+function MatchCard({ match, cool }: { match: Match; cool?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const reason = match.reasons[0]
+  const explainable = Boolean(reason) || match.keywords.length > 0
+
+  return (
+    <div className="flex flex-col">
+      <MemberFlipCard member={match.member as any} cool={cool} />
+      {explainable && (
+        <button
+          type="button"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          /* ΙΔΙΟ PILL ΜΕ ΤΟ ΥΠΟΛΟΙΠΟ ΠΡΟΦΙΛ (app/profile/page.tsx:990), στο
+             ύψος των ετικετών που ανοίγει: στην ίδια στήλη δεν συνυπάρχουν
+             δύο μεγέθη στρογγυλών στοιχείων. */
+          className={`mt-2 self-start inline-flex items-center min-h-7 px-3 rounded-full text-xs font-bold transition-colors ${
+            open
+              ? 'bg-coral/20 dark:bg-coral/30 text-charcoal dark:text-white'
+              : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-charcoal dark:text-white'
+          }`}
+        >
+          {open ? 'Απόκρυψη' : 'Γιατί;'}
+        </button>
+      )}
+      {open && (
+        <div>
+          {reason && <ReasonChips reason={reason} />}
+          {match.keywords.length > 0 && (
+            <p className="mt-1.5 text-xs text-charcoal dark:text-white">
+              <span className="font-bold">Κοινά θέματα:</span> {match.keywords.slice(0, 3).join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function CollaboratorsSection({ me, onEditFields, cool }: Props) {
@@ -135,7 +192,7 @@ export default function CollaboratorsSection({ me, onEditFields, cool }: Props) 
         <h2 className="text-2xl md:text-3xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
         <p className="text-charcoal dark:text-white">
           Μέλη που δουλεύουν στους <strong>ίδιους τομείς</strong> με εσένα, αλλά με
-          <strong> άλλη πρακτική</strong> — εκεί γεννιούνται οι συνεργασίες. Έως {PER_FIELD}
+          <strong> άλλη πρακτική</strong> — εκεί γεννιούνται οι συνεργασίες. Έως {PER_FIELD}{' '}
           προτάσεις για κάθε Πεδίο Πρακτικής σου· πρώτα οι σπανιότεροι τομείς, και
           μέσα σε καθέναν όσοι φέρνουν τις πιο ασυνήθιστες πρακτικές.
         </p>
@@ -200,15 +257,7 @@ export default function CollaboratorsSection({ me, onEditFields, cool }: Props) 
                   σάρωση, όχι προορισμός προς περιήγηση. */}
               <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {group.matches.map(match => (
-                  <div key={match.member.id} className="flex flex-col">
-                    <MemberFlipCard member={match.member as any} cool={cool} />
-                    <ReasonChips reason={match.reasons[0]} />
-                    {match.keywords.length > 0 && (
-                      <p className="mt-1.5 text-xs text-charcoal dark:text-white">
-                        <span className="font-bold">Κοινά θέματα:</span> {match.keywords.slice(0, 3).join(' · ')}
-                      </p>
-                    )}
-                  </div>
+                  <MatchCard key={match.member.id} match={match} cool={cool} />
                 ))}
               </div>
             </section>
@@ -230,14 +279,7 @@ export default function CollaboratorsSection({ me, onEditFields, cool }: Props) 
                   </div>
                   <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                     {row.matches.map(match => (
-                      <div key={match.member.id} className="flex flex-col">
-                        <MemberFlipCard member={match.member as any} cool={cool} />
-                        {match.keywords.length > 0 && (
-                          <p className="mt-1.5 text-xs text-charcoal dark:text-white">
-                            <span className="font-bold">Κοινά θέματα:</span> {match.keywords.slice(0, 3).join(' · ')}
-                          </p>
-                        )}
-                      </div>
+                      <MatchCard key={match.member.id} match={match} cool={cool} />
                     ))}
                   </div>
                 </section>
