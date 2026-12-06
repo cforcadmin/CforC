@@ -2598,7 +2598,11 @@ export function financeMonthlyReminderEmailHtml(monthLabel: string, adminName?: 
           imgAttrs: 'width="100%" style="display:block;width:100%;max-width:100%;height:auto;border-radius:12px;border:1px solid #E5E7EB;margin:10px 0 4px 0;"',
           codeAttrs: 'style="font-family:Menlo,Consolas,monospace;font-size:13px;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:6px;padding:2px 6px;white-space:nowrap;"',
           adminPhrase: adminPhrase(adminName),
-        }))).join('')}
+        }) + (st.copy
+          /* Στο email δεν υπάρχει κουμπί αντιγραφής — μπαίνει το ίδιο το
+             κείμενο, ώστε να επιλεγεί με το χέρι. */
+          ? `<div style="margin:10px 0 0 0;padding:10px 12px;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:8px;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:18px;color:#2D2D2D;white-space:pre-wrap;">${st.copy.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+          : ''))).join('')}
       </table>
     </td>
   </tr>

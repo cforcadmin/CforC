@@ -33,6 +33,28 @@ function TipInfo({ id, show, setShow }: { id: string; show: boolean; setShow: (v
   )
 }
 
+/** Κουμπί «Αντιγραφή» με επιβεβαίωση — η σιωπή μετά το κλικ μοιάζει με αποτυχία. */
+function CopyButton({ label, text }: { label: string; text: string }) {
+  const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle')
+  return (
+    <button type="button"
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setState('ok') }
+        catch { setState('fail') }
+        setTimeout(() => setState('idle'), 2500)
+      }}
+      className={`mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors ${
+        state === 'fail'
+          ? 'bg-red-600 text-white'
+          : state === 'ok'
+            ? 'bg-green-600 text-white'
+            : 'bg-coral text-white hover:bg-coral/90'
+      }`}>
+      {state === 'ok' ? '✓ Αντιγράφηκε' : state === 'fail' ? '✗ Δεν αντιγράφηκε — επίλεξέ το με το χέρι' : label}
+    </button>
+  )
+}
+
 export default function OcFinanceGuideModal({ isOpen, onClose, adminName }: OcFinanceGuideModalProps) {
   const modalRef = useFocusTrap<HTMLDivElement>(isOpen)
   const [openTip, setOpenTip] = useState<string | null>(null)
@@ -107,6 +129,12 @@ export default function OcFinanceGuideModal({ isOpen, onClose, adminName }: OcFi
                     }),
                   }}
                 />
+                {st.copy && (
+                  <>
+                    <pre className="mt-3 p-3 rounded-xl bg-white/60 dark:bg-black/30 border border-black/10 dark:border-white/15 text-[11px] leading-relaxed font-mono whitespace-pre-wrap text-charcoal dark:text-gray-200 max-h-40 overflow-y-auto">{st.copy.text}</pre>
+                    <CopyButton label={st.copy.label} text={st.copy.text} />
+                  </>
+                )}
               </div>
             </div>
           ))}
