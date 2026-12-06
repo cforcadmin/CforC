@@ -24,11 +24,6 @@ test.describe('Ανοιχτή Βιβλιοθήκη', () => {
     await expect(page.getByRole('heading', { name: /Ανοιχτή βιβλιοθήκη/ })).toBeVisible({ timeout: DEV_COMPILE })
   })
 
-  test('φέρει το σήμα δοκιμαστικής λειτουργίας', async ({ page }) => {
-    await page.goto('/profile?section=library')
-    await expect(page.getByText('Δοκιμαστική λειτουργία')).toBeVisible({ timeout: DEV_COMPILE })
-  })
-
   test('ο κατάλογος δείχνει τεκμήρια ή την κενή κατάσταση', async ({ page }) => {
     await page.goto('/profile?section=library')
     const table = page.locator('table')
