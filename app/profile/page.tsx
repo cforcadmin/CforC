@@ -1713,8 +1713,8 @@ export default function ProfilePage() {
 
         {activeSection === 'library' && (
           <div className={coolMode ? 'pt-10 cool-flush' : 'pt-20'}>
-            {/* Ο τίτλος, το σήμα δοκιμαστικής λειτουργίας και οι οδηγίες ζουν
-                μέσα στο LibraryContent — οι οδηγίες ανοίγουν το δικό του modal. */}
+            {/* Ο τίτλος και οι οδηγίες ζουν μέσα στο LibraryContent — οι
+                οδηγίες ανοίγουν το δικό του modal. */}
             <LibraryContent />
           </div>
         )}

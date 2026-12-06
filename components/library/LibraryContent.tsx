@@ -248,9 +248,6 @@ export default function LibraryContent() {
               <h2 className="text-3xl sm:text-4xl font-bold text-charcoal dark:text-gray-100">
                 CforC Ανοιχτή βιβλιοθήκη
               </h2>
-              <span className="px-3 py-1 rounded-full border border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-xs font-bold uppercase tracking-wide whitespace-nowrap">
-                Δοκιμαστική λειτουργία
-              </span>
             </div>
             <p className="mt-2 text-base text-gray-600 dark:text-gray-300 max-w-3xl">
               Συλλογικά επιμελημένο υλικό για τον πολιτισμό — μελέτες, οδηγοί, νομοθεσία και
