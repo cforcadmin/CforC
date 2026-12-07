@@ -100,6 +100,11 @@ export const EXPECTED_SECRETS = [
   // ΟΧΙ MEMBERSHIP_WEBHOOK_SECRET: η ροή της φόρμας Google αποσύρθηκε στις
   // 20/9/2026 (η εγγραφή πάει στο /apply) και το webhook δεν έχει καλούντα.
   'GOOGLE_SERVICE_ACCOUNT_JSON',
+  // ΕΚΛΟΓΕΣ 27 — δύο σκέλη, και τα δύο απαραίτητα για τα ανώνυμα μηνύματα.
+  // Όσο λείπουν, η φόρμα «πρότεινε ένα μέλος» ΔΕΝ εμφανίζεται· εδώ φαίνεται
+  // γιατί. Μια λειτουργία που μοιάζει ζωντανή και δεν κάνει τίποτα είναι
+  // ακριβώς το πράγμα που αυτή η οθόνη υπάρχει για να πιάνει.
+  'ELECTION_PUBLIC_KEY', 'ELECTION_FINGERPRINT_SECRET',
 ] as const
 
 export function checkSecretsPresent(env: Record<string, string | undefined>): HealthCheck {

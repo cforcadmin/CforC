@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/drive-backup",
       "schedule": "0 3 * * 0"
+    },
+    {
+      "path": "/api/cron/election-nudges",
+      "schedule": "0 10 * * *"
     }
   ]
 }
