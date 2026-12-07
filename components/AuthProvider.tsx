@@ -19,6 +19,11 @@ interface Member {
   Websites?: string
   /** Πληρωμές ανά έτος ({'2026': 1}) — τροφοδοτεί το chip συνδρομής στο hero */
   Payments?: Record<string, number>
+  /** Μέλος του Bosch Alumni Network. Πεδίο ΜΗΤΡΩΟΥ: κόβεται από κάθε δημόσια
+   *  σελίδα (SENSITIVE_MEMBER_FIELDS), αλλά το session επιστρέφει στο μέλος το
+   *  δικό του αρχείο. Το προφίλ το διαβάζει για να μη δείξει την πρόσκληση BAN
+   *  σε όποιον είναι ήδη μέσα. */
+  BAN?: 'Ναι' | 'Όχι'
   Image?: Array<{
     id?: number
     url: string

@@ -14,6 +14,7 @@ import EditableImage from '@/components/profile/EditableImage'
 import EditableMultipleImages from '@/components/profile/EditableMultipleImages'
 import ConfirmationModal from '@/components/ConfirmationModal'
 import ProfileGuidelinesModal from '@/components/profile/ProfileGuidelinesModal'
+import BanInviteModal, { banDismissKey, shouldShowBanInvite } from '@/components/profile/BanInviteModal'
 import OpenCallsContent from '@/components/OpenCallsContent'
 import NewslettersContent from '@/components/NewslettersContent'
 import LibraryContent from '@/components/library/LibraryContent'
@@ -372,11 +373,13 @@ export default function ProfilePage() {
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
   const [validationErrors, setValidationErrors] = useState<string[]>([])
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false)
+  const [showBanModal, setShowBanModal] = useState(false)
   const [nameLang, setNameLang] = useState<'gr' | 'en'>('gr')
   const [bioLang, setBioLang] = useState<'gr' | 'en'>('gr')
   const [project1Lang, setProject1Lang] = useState<'gr' | 'en'>('gr')
   const [project2Lang, setProject2Lang] = useState<'gr' | 'en'>('gr')
   const hasShownGuidelinesRef = useRef(false)
+  const hasShownBanInviteRef = useRef(false)
   const errorsRef = useRef<HTMLDivElement>(null)
   const saveMessageRef = useRef<HTMLDivElement>(null)
 
@@ -440,6 +443,44 @@ export default function ProfilePage() {
       }
     }
   }, [isAuthenticated, user])
+
+  /**
+   * Πρόσκληση για το Bosch Alumni Network: 5΄΄ αφότου φτάσει το μέλος — ή
+   * 5΄΄ αφού κλείσει τις οδηγίες προφίλ, γιατί δύο παράθυρα μαζί δεν
+   * διαβάζονται. Ο χρονομετρητής καθαρίζεται σε κάθε επανεκτέλεση, οπότε
+   * όσο οι οδηγίες είναι ανοιχτές δεν τρέχει τίποτα.
+   */
+  useEffect(() => {
+    if (!isAuthenticated || !user) return
+    if (hasShownBanInviteRef.current) return
+    if (showGuidelinesModal) return
+
+    /* ΔΟΚΙΜΗ: με ?banInvite=1 η πρόσκληση εμφανίζεται ακόμη κι αν το μέλος
+       είναι ήδη στο BAN ή έχει πατήσει «να μην ξαναεμφανιστεί». Παρακάμπτει
+       ΜΟΝΟ τη σίγαση — η καθυστέρηση των 5΄΄ και όλα τα υπόλοιπα μένουν ως
+       έχουν, ώστε αυτό που δοκιμάζεται να είναι το πραγματικό. Ακίνδυνο στην
+       παραγωγή: δείχνει ενημερωτικό παράθυρο στο ΔΙΚΟ του προφίλ, και το
+       «Το έκανα!» σε ήδη μέλος BAN δεν γράφει τίποτα. */
+    const params = new URLSearchParams(window.location.search)
+    let dismissed = false
+    try { dismissed = !!localStorage.getItem(banDismissKey(user.id)) } catch {}
+
+    /* Το φράγμα της ενότητας είναι ίδιο με των οδηγιών: όποιος ήρθε από
+       σύνδεσμο email για ΑΛΛΗ ενότητα (π.χ. έλεγχος τεκμηρίου) δεν δέχεται
+       pop-up από πάνω. */
+    if (!shouldShowBanInvite({
+      ban: user.BAN,
+      dismissed,
+      section: params.get('section') || window.location.hash.replace('#', ''),
+      preview: params.get('banInvite') === '1',
+    })) return
+
+    const timer = setTimeout(() => {
+      setShowBanModal(true)
+      hasShownBanInviteRef.current = true
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [isAuthenticated, user, showGuidelinesModal])
 
   // Initialize form data from user
   useEffect(() => {
@@ -2102,6 +2143,33 @@ export default function ProfilePage() {
       <ProfileGuidelinesModal
         isOpen={showGuidelinesModal}
         onClose={() => setShowGuidelinesModal(false)}
+      />
+
+      {/* Πρόσκληση για το Bosch Alumni Network */}
+      <BanInviteModal
+        isOpen={showBanModal}
+        onClose={(dontShowAgain) => {
+          if (dontShowAgain && user) {
+            try { localStorage.setItem(banDismissKey(user.id), '1') } catch {}
+          }
+          setShowBanModal(false)
+        }}
+        onDone={async () => {
+          try {
+            const res = await fetch('/api/members/ban-joined', { method: 'POST' })
+            if (!res.ok) {
+              const body = await res.json().catch(() => ({}))
+              return body.error || 'Δεν ήταν δυνατή η ενημέρωση. Δοκίμασε ξανά.'
+            }
+            /* Ξαναδιαβάζουμε τη συνεδρία ώστε το user.BAN να γίνει «Ναι» και
+               η πρόσκληση να μην ξαναεμφανιστεί ΟΥΤΕ σε άλλη συσκευή. */
+            await refreshSession()
+            setShowBanModal(false)
+            return null
+          } catch {
+            return 'Δεν ήταν δυνατή η ενημέρωση. Έλεγξε τη σύνδεσή σου.'
+          }
+        }}
       />
 
       {/* Profile Preview Modal */}
