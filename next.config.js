@@ -66,6 +66,33 @@ const nextConfig = {
         destination: '/members/santy-makropoylou',
         permanent: true,
       },
+
+      /* ΤΡΙΑ SLUG ΠΟΥ ΔΕΝ ΕΙΧΑΝ ΟΛΟ ΤΟ ΟΝΟΜΑ — έλειπε το μικρό ή το
+         επίθετο. Τα δύο τελευταία ήταν ορατά προφίλ. */
+      {
+        source: '/members/char-ch',
+        destination: '/members/charikleia-chari',
+        permanent: true,
+      },
+      {
+        source: '/members/tsouris',
+        destination: '/members/ioannis-tsouris',
+        permanent: true,
+      },
+      {
+        source: '/members/Tsiliras',
+        destination: '/members/andreas-tsiliras',
+        permanent: true,
+      },
+
+      /* ΤΑ ΠΕΖΟΓΡΑΦΗΜΕΝΑ SLUG ΔΕΝ ΘΕΛΟΥΝ ΑΝΑΚΑΤΕΥΘΥΝΣΗ — και δεν ΕΠΙΤΡΕΠΕΤΑΙ
+         να τη βάλεις. Το ταίριασμα διαδρομών του Next αγνοεί πεζά/κεφαλαία,
+         οπότε ένας κανόνας «/members/Yoryos-styl → /members/yoryos-styl»
+         πιάνει και τον ΠΡΟΟΡΙΣΜΟ του: μετρημένο στις 7/12/2026, ατέρμονος
+         κύκλος 308 και σελίδα απρόσιτη. Για τον ίδιο λόγο δεν χρειάζεται:
+         η παλιά κεφαλαία διεύθυνση λύνεται μόνη της στη νέα σελίδα.
+         Αφορά: Sonia-ntova, Maro-lesioti, Katerina-protonotariou,
+         Yoryos-styl. */
     ]
   },
   images: {

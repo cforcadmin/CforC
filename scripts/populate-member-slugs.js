@@ -96,8 +96,33 @@ function isInitialsOnly(slug) {
   return !slug.split('-').some(part => part.length >= 3)
 }
 
+/**
+ * Slug που ΔΕΝ περιέχει ολόκληρο το όνομα — λείπει το μικρό ή το επίθετο.
+ *
+ * Η μεταγραφή ελληνικών σε λατινικά ΔΙΑΤΗΡΕΙ ή ΜΕΓΑΛΩΝΕΙ το μήκος (θ→th,
+ * χ→ch, ψ→ps), άρα slug αισθητά κοντύτερο σημαίνει ότι λείπει κομμάτι.
+ *
+ * ΤΟ ΟΡΙΟ ΕΙΝΑΙ 0,60 ΚΑΙ ΕΙΝΑΙ ΜΕΤΡΗΜΕΝΟ, όχι διαισθητικό. Στις 7/12/2026:
+ *   char-ch           / Χαρίκλεια Χάρη                 46%  ← λείπει
+ *   tsouris           / Ιωάννης Τσουρής                50%  ← λείπει
+ *   Tsiliras          / Ανδρέας Τσιλίρας               53%  ← λείπει
+ *   stella-tsiarvoyla / Στεργιανή (Στέλλα) Τσιαρβούλα  64%  ← ΣΩΣΤΟ
+ * Το τελευταίο χρησιμοποιεί το «Στέλλα» αντί του «Στεργιανή» και ΔΕΝ πρέπει
+ * να αλλάξει. Με όριο 0,70 θα το είχε πάρει μαζί.
+ */
+function slugMissesName(slug, name) {
+  const letters = t => (t || '').replace(/[^\p{L}]/gu, '').length
+  const n = letters(name)
+  return n > 6 && letters(slug) < n * 0.60
+}
+
 const DRY_RUN = !process.argv.includes('--apply')
 const FIX_INITIALS = process.argv.includes('--fix-initials')
+const FIX_PARTIAL = process.argv.includes('--fix-partial')
+/* Πεζογράφηση ΜΟΝΟ — δεν αναδημιουργεί. Πέντε slug είχαν κεφαλαίο αρχικό
+   («Yoryos-styl», «Maro-lesioti»): οι διευθύνσεις είναι case-sensitive,
+   αλλά η γραφή τους ήταν επιλογή και διατηρείται. */
+const FIX_CASE = process.argv.includes('--fix-case')
 
 async function populateSlugs() {
   try {
@@ -130,7 +155,30 @@ async function populateSlugs() {
       const name = member.Name
       const currentSlug = member.Slug
 
-      if (currentSlug && !(FIX_INITIALS && isInitialsOnly(currentSlug))) {
+      const needsRegen = currentSlug && (
+        (FIX_INITIALS && isInitialsOnly(currentSlug)) ||
+        (FIX_PARTIAL && slugMissesName(currentSlug, name))
+      )
+      const needsLower = currentSlug && FIX_CASE && currentSlug !== currentSlug.toLowerCase()
+
+      if (needsLower && !needsRegen) {
+        const lowered = currentSlug.toLowerCase()
+        if (DRY_RUN) {
+          console.log(`   ${JSON.stringify(currentSlug)} → ${JSON.stringify(lowered)}   (${name})  [πεζογράφηση]`)
+          updated++
+          continue
+        }
+        const res = await fetch(`${STRAPI_URL}/api/members/${member.id}`, {
+          method: 'PUT',
+          headers: { 'Authorization': `Bearer ${STRAPI_API_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: { Slug: lowered } }),
+        })
+        if (res.ok) { console.log(`✅ Lowered "${name}" → ${lowered}`); updated++ }
+        else { console.error(`❌ "${name}": HTTP ${res.status} ${(await res.text()).slice(0, 160)}`); failed++ }
+        continue
+      }
+
+      if (currentSlug && !needsRegen) {
         console.log(`⏭️  Skipping "${name}" - already has slug: ${currentSlug}`)
         skipped++
         continue
