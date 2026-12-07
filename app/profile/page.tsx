@@ -25,6 +25,7 @@ import EducationalMaterialContent from '@/components/EducationalMaterialContent'
 import NetworksContent from '@/components/NetworksContent'
 import WorkingGroupsContent from '@/components/WorkingGroupsContent'
 import PocketGuideContent from '@/components/PocketGuideContent'
+import ElectionsContent from '@/components/ElectionsContent'
 import ScrollToTop from '@/components/ScrollToTop'
 import ProfilePreviewModal from '@/components/profile/ProfilePreviewModal'
 import { blocksToPlainText } from '@/lib/richTextConvert'
@@ -38,6 +39,7 @@ import { titleCaseLive, titleCaseFinal } from '@/lib/textCase'
 const DASHBOARD_SECTIONS = [
   { key: 'profile', label: 'Προφίλ', heroTitle: 'ΤΟ ΠΡΟΦΙΛ ΜΟΥ' },
   { key: 'collaborators', label: 'Πιθανοί Συνεργάτες', heroTitle: 'ΠΙΘΑΝΟΙ ΣΥΝΕΡΓΑΤΕΣ' },
+  { key: 'elections', label: 'Εκλογές 27', heroTitle: 'ΕΚΛΟΓΕΣ 27' },
   { key: 'open-calls', label: 'Ανοιχτές Προσκλήσεις', heroTitle: 'ΑΝΟΙΧΤΕΣ ΠΡΟΣΚΛΗΣΕΙΣ' },
   { key: 'educational', label: 'Εκπαιδευτικό Υλικό', heroTitle: 'ΕΚΠΑΙΔΕΥΤΙΚΟ ΥΛΙΚΟ' },
   { key: 'networks', label: 'Δίκτυα / Κοινότητες', heroTitle: 'ΔΙΚΤΥΑ / ΚΟΙΝΟΤΗΤΕΣ' },
@@ -62,6 +64,7 @@ type SectionKey = (typeof DASHBOARD_SECTIONS)[number]['key']
 const IMPLEMENTED_SECTIONS = new Set<SectionKey>([
   'profile', 'collaborators', 'open-calls', 'newsletters', 'educational',
   'networks', 'working-groups', 'pocket-guide', 'library', 'events', 'expenses',
+  'elections',
 ])
 
 
@@ -115,6 +118,7 @@ export default function ProfilePage() {
     openCallsActive: number; openCallsExpiringSoon: number
     newsletterLatest: string | null; workingGroupsUpdated: string | null
     libraryNew30: number; libraryPending: number
+    electionsUnread: number
   } | null>(null)
   // «Τελευταία είδα» ανά ενότητα — localStorage προς το παρόν (μηδέν αλλαγή
   // βάσης)· αν αποδώσει, μετακομίζει στο προφίλ για συνέπεια μεταξύ συσκευών.
@@ -206,6 +210,10 @@ export default function ProfilePage() {
       case 'working-groups': return isNewSince(heroStats.workingGroupsUpdated, 'working-groups') ? 'dot' : null
       case 'newsletters': return isNewSince(heroStats.newsletterLatest, 'newsletters') ? 'dot' : null
       case 'library': return (heroStats.libraryPending || heroStats.libraryNew30) || null
+      /* ΑΡΙΘΜΟΣ και όχι τελεία: δεν είναι «κάτι νέο υπάρχει», είναι «τόσοι
+         άνθρωποι σου έγραψαν και δεν τους έχεις διαβάσει». Μετρήσιμο, άρα
+         αριθμός — ο κανόνας μέτρου της 25/8. */
+      case 'elections': return heroStats.electionsUnread || null
       default: return null
     }
   }
@@ -1786,6 +1794,12 @@ export default function ProfilePage() {
         {activeSection === 'pocket-guide' && (
           <div className={coolMode ? 'pt-10 cool-flush' : 'pt-20'}>
             <PocketGuideContent />
+          </div>
+        )}
+
+        {activeSection === 'elections' && (
+          <div className={coolMode ? 'pt-10 cool-flush' : 'pt-20'}>
+            <ElectionsContent />
           </div>
         )}
 

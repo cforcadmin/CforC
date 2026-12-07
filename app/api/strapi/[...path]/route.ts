@@ -19,12 +19,23 @@ const ALLOWED_COLLECTIONS = new Set([
   'working-groups',
   'coordination-teams',
   'pages',
+  'election-candidacies',
 ])
 
 // Collections that are members-only — proxy requires a valid session cookie.
 // Public consumers (e.g. homepage teaser) must use a dedicated public endpoint.
 // `external-newsletters`: τεύχη άλλων δικτύων, ορατά ΜΟΝΟ στα μέλη (4/12/26).
-const MEMBER_ONLY_COLLECTIONS = new Set(['open-calls', 'external-newsletters'])
+// `election-candidacies`: οι υποψηφιότητες διαβάζονται ΜΟΝΟ από συνδεδεμένα
+// μέλη. Το `election-nudges` ΔΕΝ μπαίνει καθόλου στη λίστα επίτηδες: τα
+// μηνύματα δεν διαβάζονται ποτέ απευθείας από τον browser — μόνο μέσω
+// δικών τους διαδρομών που φιλτράρουν ανά παραλήπτη και ΔΕΝ επιστρέφουν
+// ποτέ το AuthorSealed. Ένα generic proxy εδώ θα τα έδινε όλα σε όποιον
+// ζητούσε /api/strapi/election-nudges.
+const MEMBER_ONLY_COLLECTIONS = new Set([
+  'open-calls',
+  'external-newsletters',
+  'election-candidacies',
+])
 
 export async function GET(
   request: NextRequest,

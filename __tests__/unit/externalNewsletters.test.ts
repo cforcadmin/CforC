@@ -114,9 +114,46 @@ describe('proxy allowlist', () => {
     expect(src).toContain("'external-newsletters',")
   })
 
+  /**
+   * Η ΔΗΛΩΣΗ ΔΙΑΒΑΖΕΤΑΙ ΟΛΟΚΛΗΡΗ, ΟΧΙ ΜΙΑ ΓΡΑΜΜΗ.
+   *
+   * Διάβαζε τη γραμμή που περιέχει το «MEMBER_ONLY_COLLECTIONS = » και
+   * έσπασε τη μέρα που το σύνολο απέκτησε τρίτο μέλος και γράφτηκε σε
+   * πολλές γραμμές (7/12/2026, Εκλογές 27). Η λίστα ήταν ΣΩΣΤΗ — το τεστ
+   * κοίταζε λάθος. Μια αποτυχία που δείχνει πρόβλημα εκεί που δεν υπάρχει
+   * κοστίζει όσο και μια που δεν χτυπά καθόλου.
+   */
+  const block = (name: string) => {
+    const i = src.indexOf(name + ' = ')
+    expect(i).toBeGreaterThan(-1)
+    return src.slice(i, src.indexOf('])', i) + 2)
+  }
+  const memberOnlyBlock = () => block('MEMBER_ONLY_COLLECTIONS')
+
   it('τα κρατά ΜΟΝΟ για τα μέλη', () => {
-    const line = src.split('\n').find((l: string) => l.includes('MEMBER_ONLY_COLLECTIONS = '))
-    expect(line).toContain('external-newsletters')
+    expect(memberOnlyBlock()).toContain('external-newsletters')
+  })
+
+  it('ΚΑΙ οι υποψηφιότητες των εκλογών είναι μόνο για μέλη', () => {
+    /* Ο κατάλογος υποψηφίων δεν είναι δημόσιος: ονόματα και σκεπτικά
+       μελών. Στη λίστα επιτρεπομένων ΚΑΙ στη λίστα «μόνο μέλη» — η πρώτη
+       χωρίς τη δεύτερη τον ανοίγει σε όλο το διαδίκτυο. */
+    expect(src).toContain("'election-candidacies',")
+    expect(memberOnlyBlock()).toContain('election-candidacies')
+  })
+
+  it('ΤΑ ΜΗΝΥΜΑΤΑ ΔΕΝ ΠΕΡΝΑΝΕ ΚΑΘΟΛΟΥ από το generic proxy', () => {
+    /* Σκόπιμη παράλειψη, όχι ξεχασμένη: ένα generic proxy θα έδινε ΟΛΑ τα
+       μηνύματα — μαζί με το AuthorSealed — σε όποιον ζητούσε τη διαδρομή.
+       Διαβάζονται μόνο από δικές τους διαδρομές που φιλτράρουν ανά
+       παραλήπτη.
+
+       Ο έλεγχος κοιτά ΤΗ ΛΙΣΤΑ και όχι ολόκληρο το αρχείο: η πρώτη γραφή
+       ήταν `expect(src).not.toContain(...)` και χτύπησε στο ΣΧΟΛΙΟ που
+       εξηγεί γιατί λείπει — ένα τεστ που απαγορεύει να μιλήσεις για κάτι
+       αντί να απαγορεύει να το κάνεις. */
+    expect(block('ALLOWED_COLLECTIONS')).not.toContain('election-nudges')
+    expect(memberOnlyBlock()).not.toContain('election-nudges')
   })
 })
 

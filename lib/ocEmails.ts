@@ -1113,6 +1113,7 @@ export function welcomeEmailHtml(firstName: string, signerName = 'Culture for Ch
     <td class="px" style="padding:12px 48px 0 48px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
 <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;padding:0 0 10px 0;">•&nbsp;&nbsp;<strong>Προφίλ</strong> — τα στοιχεία σου, με επεξεργασία ανά πεδίο και προεπισκόπηση</td></tr>
+<tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;padding:0 0 10px 0;">•&nbsp;&nbsp;<strong>Εκλογές 27</strong> — υποψηφιότητες για το ΔΣ και την ΕΕ, θητεία 2027–2029</td></tr>
 <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;padding:0 0 10px 0;">•&nbsp;&nbsp;<strong>Πιθανοί Συνεργάτες</strong> — μέλη που δουλεύουν στους ίδιους τομείς με εσένα, με άλλη πρακτική</td></tr>
 <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;padding:0 0 10px 0;">•&nbsp;&nbsp;<strong>Ανοιχτές Προσκλήσεις</strong> — δες τι ευκαιρίες υπάρχουν για σένα</td></tr>
 <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;padding:0 0 10px 0;">•&nbsp;&nbsp;<strong>Εκπαιδευτικό Υλικό</strong> — το εκπαιδευτικό υλικό και τα εργαλεία του CforC</td></tr>
