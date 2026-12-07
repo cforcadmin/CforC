@@ -4,6 +4,7 @@ import CityAutocomplete from '@/components/profile/CityAutocomplete'
 import { TextField, TextAreaField, SelectField, RadioGroup, FieldLabel, FieldError, FieldHint } from './FormControls'
 import { AGE_RANGES, GENDERS, DISABILITY_OPTIONS, PUBLISH_FIELDS, MAX_BIO_WORDS, MAX_PHOTO_MB } from './applyData'
 import { wordCount, type ApplicationDraft, type DraftErrors } from './applyTypes'
+import { titleCaseLive, titleCaseFinal } from '@/lib/textCase'
 
 interface StepProps {
   draft: ApplicationDraft
@@ -38,14 +39,16 @@ export default function StepIdentity({ draft, set, errors, photoUrl, onPhotoChan
   return (
     <div className="space-y-6">
       <div className="grid sm:grid-cols-2 gap-4">
-        <TextField id="FirstName" label="Όνομα" required value={draft.FirstName} onChange={v => set('FirstName', v)} error={errors.FirstName} />
-        <TextField id="LastName" label="Επίθετο" required value={draft.LastName} onChange={v => set('LastName', v)} error={errors.LastName} />
+        <TextField id="FirstName" label="Όνομα" required value={draft.FirstName} onChange={v => set('FirstName', v)} error={errors.FirstName} transform={titleCaseLive} transformOnBlur={titleCaseFinal} />
+        <TextField id="LastName" label="Επίθετο" required value={draft.LastName} onChange={v => set('LastName', v)} error={errors.LastName} transform={titleCaseLive} transformOnBlur={titleCaseFinal} />
       </div>
       <TextField
         id="NameLatin"
         label="Ονοματεπώνυμο με λατινικούς χαρακτήρες"
         value={draft.NameLatin}
         onChange={v => set('NameLatin', v)}
+        transform={titleCaseLive}
+        transformOnBlur={titleCaseFinal}
         hint="Για την αγγλική εκδοχή του προφίλ σου"
       />
       <TextField id="Profession" label="Επαγγελματική Ιδιότητα" required value={draft.Profession} onChange={v => set('Profession', v)} error={errors.Profession} />

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { caretAfterTransform } from '@/lib/textCase'
 
 interface EditableFieldProps {
   label: string
@@ -17,6 +18,13 @@ interface EditableFieldProps {
   helperText?: string
   showCounters?: boolean
   tooltip?: string
+  /**
+   * Εξομάλυνση ΤΗΝ ΩΡΑ ΠΟΥ ΓΡΑΦΕΙΣ (π.χ. titleCaseLive στο όνομα).
+   * Ίδιο συμβόλαιο με το TextField της αίτησης — ένας κανόνας, δύο φόρμες.
+   */
+  transform?: (v: string) => string
+  /** Τελική μορφή στην έξοδο από το πεδίο (π.χ. titleCaseFinal). */
+  transformOnBlur?: (v: string) => string
 }
 
 export default function EditableField({
@@ -33,6 +41,8 @@ export default function EditableField({
   disabled = false,
   helperText,
   showCounters = false,
+  transform,
+  transformOnBlur,
   tooltip
 }: EditableFieldProps) {
   // Count words in text
@@ -57,6 +67,40 @@ export default function EditableField({
 
   // Track focus for showing counters and helper text
   const [isFocused, setIsFocused] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const pendingCaret = useRef<number | null>(null)
+
+  /**
+   * Ο δρομέας διορθώνεται εδώ μέσα. Χωρίς αυτό, κάθε πάτημα πλήκτρου τον
+   * πετάει στο ΤΕΛΟΣ και δεν μπορείς να διορθώσεις στη μέση μιας λέξης —
+   * το κλασικό σφάλμα των ελεγχόμενων input που ξαναγράφουν την τιμή.
+   */
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    if (!transform) { onChange(raw); return }
+    const next = transform(raw)
+    if (next === raw) { onChange(raw); return }
+    pendingCaret.current = caretAfterTransform(e.target.selectionStart, raw, next)
+    onChange(next)
+  }
+
+  /**
+   * ΓΙΑΤΙ useLayoutEffect ΚΑΙ ΟΧΙ requestAnimationFrame.
+   *
+   * Μετρήθηκε στον browser (7/12/2026): με rAF, γρήγορη πληκτρολόγηση
+   * «ΣΟΦΙΑ-ΕΛΕΝΗ» έδινε «Σοφιαε-Λενη» — οι χαρακτήρες μπερδεύονταν,
+   * επειδή η διόρθωση του δρομέα έτρεχε ΜΕΤΑ το επόμενο πάτημα και
+   * τοποθετούσε τον δρομέα σε θέση που δεν ίσχυε πια.
+   *
+   * Το useLayoutEffect τρέχει σύγχρονα μετά την ενημέρωση του DOM και πριν
+   * το βάψιμο — δεν προλαβαίνει να παρεμβληθεί πάτημα πλήκτρου.
+   */
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null) return
+    const at = pendingCaret.current
+    pendingCaret.current = null
+    inputRef.current?.setSelectionRange(at, at)
+  })
 
   if (disabled) {
     return (
@@ -147,11 +191,20 @@ export default function EditableField({
           />
         ) : (
           <input
+            ref={inputRef}
             type={type}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={handleChange}
             onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
+            onBlur={() => {
+              setIsFocused(false)
+              /* Η ΤΕΛΙΚΗ μορφή μόνο εδώ: το τελικό σίγμα δεν μπορεί να
+                 εφαρμοστεί ανά πάτημα πλήκτρου — βλ. lib/textCase. */
+              if (transformOnBlur) {
+                const final = transformOnBlur(value)
+                if (final !== value) onChange(final)
+              }
+            }}
             placeholder={placeholder}
             maxLength={maxLength}
             className="w-full notranslate px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-full text-charcoal dark:text-gray-200 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-coral dark:focus:ring-coral-light focus:border-transparent bg-white"

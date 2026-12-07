@@ -33,6 +33,7 @@ import Link from 'next/link'
 import { useOcAccess } from '@/components/useOcAccess'
 import OcSeatChoiceModal from '@/components/oc/OcSeatChoiceModal'
 import { useHeroController } from '@/components/HeroSmall'
+import { titleCaseLive, titleCaseFinal } from '@/lib/textCase'
 
 const DASHBOARD_SECTIONS = [
   { key: 'profile', label: 'Προφίλ', heroTitle: 'ΤΟ ΠΡΟΦΙΛ ΜΟΥ' },
@@ -928,7 +929,9 @@ export default function ProfilePage() {
                     value={formData.Name}
                     placeholder="Το όνομά σας (ελληνικά)"
                     onChange={(value) => handleFieldChange('Name', value)}
-                    tooltip="Μη χρησιμοποιείς κεφαλαία (ALL CAPS). Χρησιμοποίησε σημεία στίξης όπου χρειάζεται."
+                    transform={titleCaseLive}
+                    transformOnBlur={titleCaseFinal}
+                    tooltip="Το πρώτο γράμμα κάθε λέξης γίνεται αυτόματα κεφαλαίο και τα υπόλοιπα μικρά. Αν γράψεις με κεφαλαία, πρόσεξε τους τόνους — «ΓΙΩΡΓΟΣ» γίνεται «Γιωργος», όχι «Γιώργος»."
                   />
                 ) : (
                   <>
@@ -937,6 +940,8 @@ export default function ProfilePage() {
                       value={formData.EngName}
                       placeholder="Your name in English (optional)"
                       onChange={(value) => handleFieldChange('EngName', value)}
+                      transform={titleCaseLive}
+                      transformOnBlur={titleCaseFinal}
                       tooltip="Προαιρετικό. Αν το συμπληρώσεις, θα εμφανίζεται ως αγγλική μετάφραση του ονόματός σου αντί της αυτόματης μετάφρασης Google."
                     />
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">

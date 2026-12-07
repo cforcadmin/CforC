@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { searchCities, getProvincesForCity } from '@/lib/greekCities'
+import { canonicalCity } from '@/lib/cityNames'
 
 interface CityAutocompleteProps {
   value: string
@@ -70,7 +71,12 @@ export default function CityAutocomplete({
     setHighlightedIndex(-1)
 
     // Clean and commit value
-    const allCities = newValue.split(',').map(c => c.trim()).filter(c => c)
+    /* ΚΑΝΟΝΙΚΟ ΟΝΟΜΑ, ΟΧΙ Ο,ΤΙ ΓΡΑΦΤΗΚΕ. Το πεδίο δέχεται ελεύθερο κείμενο
+       — μπορείς να αγνοήσεις τις προτάσεις και να γράψεις «ΑΘΗΝΑ». Έτσι
+       μπήκε στη βάση. Ο κατάλογος δίνει πίσω «Αθήνα», με τόνο: ο κανόνας
+       «κεφαλαίο μόνο το πρώτο» θα έδινε «Αθηνα». Άγνωστη πόλη περνά
+       απείραχτη. */
+    const allCities = newValue.split(',').map(c => canonicalCity(c.trim())).filter(c => c)
     const cleanedValue = allCities.join(', ')
     onChange(cleanedValue)
 
@@ -90,8 +96,14 @@ export default function CityAutocomplete({
     // Small delay to allow click on suggestion to fire first
     setTimeout(() => {
       setSuggestions([])
-      const cities = inputValue.split(',').map(c => c.trim()).filter(c => c)
+      const cities = inputValue.split(',').map(c => canonicalCity(c.trim())).filter(c => c)
       const cleanedValue = cities.join(', ')
+      /* Η ΟΘΟΝΗ ΕΝΗΜΕΡΩΝΕΤΑΙ ΠΑΝΤΑ, όχι μόνο όταν αλλάζει η τιμή.
+         Μετρημένο στον browser (7/12/2026): γράφεις «αθηνα» πεζά ενώ η
+         αποθηκευμένη τιμή είναι ΗΔΗ «Αθήνα» — το `cleanedValue !== value`
+         είναι ψευδές, το onChange δεν τρέχει, και το πεδίο μένει να δείχνει
+         «αθηνα» ενώ η φόρμα κρατά «Αθήνα». Σωστά δεδομένα, λάθος οθόνη. */
+      setInputValue(cleanedValue)
       if (cleanedValue !== value) {
         onChange(cleanedValue)
         // Derive provinces

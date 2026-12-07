@@ -8,6 +8,8 @@ import { resolveReceiptParty } from '@/lib/receiptParty'
 import { createReceipt, markReceiptSent, syncReceiptToSheet, athensToday } from '@/lib/receipts'
 import { formatAmountForName } from '@/lib/invoiceFilename'
 import { enrolMemberInNewsletter } from '@/lib/newsletterMembers'
+import { canonicalCityList } from '@/lib/cityNames'
+import { titleCaseLive } from '@/lib/textCase'
 
 /**
  * Ολοκλήρωση πληρωμής μέλους — ΚΟΙΝΗ λογική για τα δύο σημεία εκκίνησης:
@@ -88,8 +90,14 @@ function profileFromApplication(app: any): Record<string, any> {
   const out: Record<string, any> = {
     Bio: bioText ? blocks(bioText) : [{ type: 'paragraph', children: [{ type: 'text', text: ' ' }] }],
     FieldsOfWork: fields || ' ',
-    City: String(app.ResidenceCity || '').trim() || ' ',
-    Province: String(app.ResidenceRegion || '').trim() || ' ',
+    /* ΙΔΙΟΙ ΚΑΝΟΝΕΣ ΜΕ ΤΙΣ ΦΟΡΜΕΣ. Οι φόρμες εξομαλύνουν ό,τι γράφεται
+       σήμερα, αλλά εδώ περνούν και ΠΑΛΙΕΣ αιτήσεις (κάποιες του 2022) που
+       υποβλήθηκαν πριν υπάρξει ο κανόνας. Χωρίς αυτό, η έγκριση μιας
+       παλιάς αίτησης θα έφτιαχνε μέλος με «ΑΘΗΝΑ».
+       Το ' ' μένει: City και Province είναι required=True στο Strapi και
+       το κενό απορρίπτεται. */
+    City: canonicalCityList(String(app.ResidenceCity || '').trim()) || ' ',
+    Province: canonicalCityList(String(app.ResidenceRegion || '').trim()) || ' ',
     Websites: links.join(', ') || undefined,
     Phone: has('phone') && app.Phone ? String(app.Phone).trim() : undefined,
   }
@@ -169,12 +177,14 @@ export async function processPaymentCompletion(input: PaymentCompletionInput): P
     memberDocId = existing.documentId
     memberWas = 'updated'
   } else {
-    const name = `${String(input.firstName || '').trim()} ${String(input.lastName || '').trim()}`.trim()
+    const name = titleCaseLive(
+      `${String(input.firstName || '').trim()} ${String(input.lastName || '').trim()}`.trim(),
+    )
     const profile = app ? profileFromApplication(app) : {}
     const r = await strapi('/members', 'POST', {
       Bio: [{ type: 'paragraph', children: [{ type: 'text', text: ' ' }] }],
       FieldsOfWork: ' ',
-      City: String(input.city || '').trim() || ' ',
+      City: canonicalCityList(String(input.city || '').trim()) || ' ',
       Province: ' ',
       ProfileImageAltText: ' ',
       Phone: String(input.phone || '').trim() || undefined,
