@@ -74,8 +74,13 @@ test.describe('Mobile Navigation', () => {
     const menuButton = page.locator('button[aria-label="Άνοιγμα μενού"]')
     await expect(menuButton).toBeVisible()
 
-    // Open menu (force click to bypass overlay intercept)
-    await menuButton.click({ force: true })
+    /* ΧΩΡΙΣ force. Το `force: true` είχε μπει «για να παρακάμψει το overlay»
+       και έκανε το αντίθετο: πυροδοτεί ΑΜΕΣΩΣ, ενώ η εισαγωγική κίνηση της
+       αρχικής κρατά ακόμη το `cforc-intro-pending` πάνω σε ΟΛΗ τη σελίδα, κι
+       έτσι το κλικ έπεφτε στο overlay. Το κανονικό κλικ περιμένει να φύγει.
+       (Μετρήθηκε 7/12/26: elementFromPoint στο κέντρο του κουμπιού γύριζε
+       HTML.cforc-intro-pending· χωρίς force, το μενού ανοίγει.) */
+    await menuButton.click()
 
     // Menu should now be visible — το id διαφέρει ανά στυλ μενού:
     // #mobile-menu (Classic) ή #capsule-mobile-menu (Modern, η προεπιλογή)
@@ -84,7 +89,7 @@ test.describe('Mobile Navigation', () => {
 
     // Close menu — label changes to "Κλείσιμο μενού" (Close menu)
     const closeButton = page.locator('button[aria-label="Κλείσιμο μενού"]')
-    await closeButton.click({ force: true })
+    await closeButton.click()
     await page.waitForTimeout(500) // wait for animation
   })
 })
