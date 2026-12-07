@@ -10,6 +10,7 @@ import RichTextEditor from '@/components/profile/RichTextEditor'
 import FieldsOfWorkSelector from '@/components/profile/FieldsOfWorkSelector'
 import CollaboratorsSection from '@/components/profile/CollaboratorsSection'
 import CityAutocomplete from '@/components/profile/CityAutocomplete'
+import { isCandidacyOpen } from '@/lib/elections'
 import EditableImage from '@/components/profile/EditableImage'
 import EditableMultipleImages from '@/components/profile/EditableMultipleImages'
 import ConfirmationModal from '@/components/ConfirmationModal'
@@ -1603,6 +1604,12 @@ export default function ProfilePage() {
                           )
                         })()}
                       </button>
+                      {/* Ο κομήτης των «νέων ομάδων», σε μέγεθος pill: λέει ότι
+                          η ενότητα είναι καινούργια, χωρίς πλακέτα και χωρίς
+                          κείμενο. Σβήνει ΜΟΝΟ του στην προθεσμία. */}
+                      {section.key === 'elections' && isCandidacyOpen() && (
+                        <span className="wg-new-beam wg-new-beam--pill" aria-hidden="true" />
+                      )}
                       {section.key === 'educational' && (
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/tab:block z-10">
                           <div className="bg-white dark:bg-gray-900 text-charcoal dark:text-gray-200 text-xs rounded-lg px-3 py-2 shadow-lg border border-black dark:border-white whitespace-nowrap">
