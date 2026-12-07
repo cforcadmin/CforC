@@ -25,6 +25,7 @@ import { useNavMode } from '@/components/nav/useNavMode'
 import AboutTabs from '@/components/about-cool/AboutTabs'
 import CoolMemberBand from '@/components/about-cool/CoolMemberBand'
 import { CITY_TO_PROVINCE } from '@/lib/greekCities'
+import { canonicalCity } from '@/lib/mapUtils'
 import { HeroSmallButton } from '@/components/HeroSmall'
 
 interface Member {
@@ -241,10 +242,22 @@ function MembersPageContent() {
     // Cool preset (γρήγορο φίλτρο από τη λωρίδα του hero)
     if (preset !== 'all') {
       const memberCities = (m: Member) => m.City?.split(',').map(c => c.trim()).filter(c => c && c !== '-') || []
-      const hasCity = (m: Member, city: string) => memberCities(m).some(c => c.toLowerCase() === city)
+      /* ΤΟ ΙΔΙΟ ΛΑΘΟΣ ΠΟΥ ΕΒΓΑΖΕ ΜΕΛΗ ΕΞΩ ΑΠΟ ΤΟΝ ΧΑΡΤΗ (7/12/2026).
+         Η «Πόλη» είναι ελεύθερο κείμενο: ένα μέλος γράφει «ΑΘΗΝΑ», ο κατάλογος
+         λέει «Αθήνα». Το `toLowerCase()` ΔΕΝ τα ενώνει — τα ελληνικά κεφαλαία
+         δεν έχουν τόνο, οπότε «ΑΘΗΝΑ» → «αθηνα» ≠ «αθήνα».
+
+         Εδώ το συμπτωμα ήταν χειρότερο από τον χάρτη: το `isAbroad` έβλεπε
+         πόλη εκτός καταλόγου και κατέτασσε το μέλος στο ΕΞΩΤΕΡΙΚΟ — λάθος
+         απάντηση, όχι απούσα. Και τα γρήγορα φίλτρα «Αθήνα»/«Θεσσαλονίκη»
+         το προσπερνούσαν σιωπηλά.
+
+         Μία πηγή αλήθειας: το `canonicalCity` του χάρτη. */
+      const hasCity = (m: Member, city: string) =>
+        memberCities(m).some(c => canonicalCity(c) === canonicalCity(city))
       const isAbroad = (m: Member) => {
         const cities = memberCities(m)
-        return cities.length > 0 && !cities.some(c => CITY_TO_PROVINCE[c])
+        return cities.length > 0 && !cities.some(c => CITY_TO_PROVINCE[canonicalCity(c)])
       }
       if (preset === 'new') {
         const cutoff = new Date()

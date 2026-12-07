@@ -44,6 +44,47 @@ export interface AggregatedMapData {
 }
 
 /**
+ * ΕΞΟΜΑΛΥΝΣΗ ΟΝΟΜΑΤΟΣ ΠΟΛΗΣ ΓΙΑ ΤΑΙΡΙΑΣΜΑ — όχι για εμφάνιση.
+ *
+ * Το πεδίο «Πόλη» είναι ελεύθερο κείμενο που γράφει το ίδιο το μέλος. Οι
+ * κατάλογοι (`CITY_TO_PROVINCE`, `CITY_COORDINATES`) έχουν κλειδιά σε μία
+ * μορφή: «Αθήνα». Ένα μέλος που έγραψε «ΑΘΗΝΑ» έπεφτε έξω από τον χάρτη και
+ * εμφανιζόταν ως «χωρίς καταχωρημένη πόλη» — ενώ η πόλη του ΥΠΗΡΧΕ.
+ *
+ * Τα κεφαλαία ελληνικά έχουν ΔΥΟ μορφές, μετρημένες 7/12/2026:
+ *   'Αθήνα'.toUpperCase()           → 'ΑΘΉΝΑ'  κρατά τον τόνο
+ *   'Αθήνα'.toLocaleUpperCase('el') → 'ΑΘΗΝΑ'  τον αφαιρεί (σωστά ελληνικά)
+ * Ο άνθρωπος πληκτρολογεί τη δεύτερη· δεδομένα γραμμένα από κώδικα μπορεί να
+ * έχουν την πρώτη. Η αφαίρεση τόνων (NFD) ενώνει ΚΑΙ ΤΙΣ ΔΥΟ με το «Αθήνα»
+ * του καταλόγου — μισή εξομάλυνση πιάνει τα μισά και μοιάζει να δουλεύει.
+ *
+ * (Μετρήθηκε 7/12/2026 στα ζωντανά δεδομένα: 1 μέλος στα 120.)
+ */
+function normalizeCity(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('el').trim()
+}
+
+/**
+ * Το γραμμένο όνομα → το ΚΑΝΟΝΙΚΟ κλειδί των καταλόγων.
+ *
+ * Χτίζεται μία φορά, όχι ανά μέλος. Επιστρέφει το κλειδί όπως είναι γραμμένο
+ * στον κατάλογο, ώστε ο χάρτης να ομαδοποιεί και να ΔΕΙΧΝΕΙ «Αθήνα» — αν
+ * χρησιμοποιούσαμε το ακατέργαστο κείμενο, το «ΑΘΗΝΑ» θα έφτιαχνε ΔΕΥΤΕΡΗ
+ * κουκκίδα δίπλα στην «Αθήνα», με χωρισμένα τα μέλη.
+ */
+const CANONICAL_CITY: Map<string, string> = (() => {
+  const m = new Map<string, string>()
+  for (const k of Object.keys(CITY_TO_PROVINCE)) m.set(normalizeCity(k), k)
+  for (const k of Object.keys(CITY_COORDINATES)) if (!m.has(normalizeCity(k))) m.set(normalizeCity(k), k)
+  return m
+})()
+
+/** Το όνομα όπως το ξέρουν οι κατάλογοι, ή το αρχικό αν δεν αναγνωρίζεται. */
+export function canonicalCity(raw: string): string {
+  return CANONICAL_CITY.get(normalizeCity(raw)) ?? raw
+}
+
+/**
  * Place a single city into the province map or foreign bucket.
  * Returns true if placed, false if unrecognized.
  */
@@ -53,6 +94,11 @@ function placeCity(
   provinceMap: Record<string, ProvinceData>,
   foreignCities: Record<string, MapMember[]>,
 ): boolean {
+  /* Από εδώ και κάτω δουλεύουμε με το ΚΑΝΟΝΙΚΟ όνομα: και η αναζήτηση στους
+     καταλόγους και η ομαδοποίηση/εμφάνιση. Το ακατέργαστο κείμενο του μέλους
+     δεν ξαναχρησιμοποιείται. */
+  city = canonicalCity(city)
+
   // Check if it's a known Greek city
   const provinces = CITY_TO_PROVINCE[city]
   if (provinces && provinces.length > 0) {
