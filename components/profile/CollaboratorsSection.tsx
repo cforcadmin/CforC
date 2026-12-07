@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import MemberFlipCard from '@/components/shared/MemberFlipCard'
 import LoadingIndicator from '@/components/LoadingIndicator'
+import PillTabs from '@/components/shared/PillTabs'
+import ExternalNetworksPanel from '@/components/profile/ExternalNetworksPanel'
 import { getMembers } from '@/lib/strapi'
 import {
   buildMatchIndex,
@@ -138,6 +140,8 @@ function MatchCard({ match, cool }: { match: Match; cool?: boolean }) {
 export default function CollaboratorsSection({ me, onEditFields, cool }: Props) {
   const [members, setMembers] = useState<MatchableMember[] | null>(null)
   const [failed, setFailed] = useState(false)
+  /** Πού ψάχνει: στα μέλη του CforC (προεπιλογή) ή στα δίκτυα έξω. */
+  const [scope, setScope] = useState<'cforc' | 'external'>('cforc')
 
   useEffect(() => {
     let alive = true
@@ -166,12 +170,57 @@ export default function CollaboratorsSection({ me, onEditFields, cool }: Props) 
 
   const myDomains = me ? countDomains(me) : 0
 
+  const wrapCls = `py-24 ${cool ? 'max-w-6xl mx-auto px-4' : 'max-w-7xl mx-auto px-4'}`
+
+  const tabs = (
+    <PillTabs
+      items={[
+        { id: 'cforc', label: 'Μέλη CforC', notranslate: true },
+        { id: 'external', label: 'Εξωτερικά δίκτυα' },
+      ]}
+      active={scope}
+      onChange={id => setScope(id as 'cforc' | 'external')}
+      label="Πού ψάχνεις συνεργάτες"
+      className="mb-8"
+      /* Γυάλινη αυλάκα, το ίδιο χειριστήριο με τα μηνύματα του OC: δύο
+         ξεχωριστά χάπια διαβάζονται ως δύο ενέργειες, ενώ η αυλάκα λέει
+         «διάλεξε ΕΝΑ από αυτά». Η αυλάκα είναι μόνη της στη σειρά, άρα
+         κανονικό μέγεθος καρτέλας (controlTokens: trackTabCls). */
+      track
+    />
+  )
+
+  /* ΜΙΑ ΚΕΦΑΛΙΔΑ, ΟΧΙ ΤΡΕΙΣ. Τίτλος και διακόπτης μαζί, σε σταθερή σειρά:
+     ο διακόπτης ανήκει ΣΤΟΝ ΤΙΤΛΟ, όχι στο κείμενο κάτω του, και το κείμενο
+     αλλάζει ανά καρτέλα ενώ η κεφαλίδα όχι. Όταν ο καθένας από τους τρεις
+     κλάδους έστηνε μόνος του τον διακόπτη, ο ένας τον είχε κάτω από την
+     παράγραφο και ο άλλος πάνω — το είδε ο Γιώργος, όχι εγώ. */
+  const heading = (
+    <>
+      <h2 className="text-2xl md:text-3xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
+      {tabs}
+    </>
+  )
+
+  /* ΤΑ ΕΞΩΤΕΡΙΚΑ ΠΡΙΝ ΑΠΟ ΚΑΘΕ ΑΛΛΟΝ ΕΛΕΓΧΟ. Δεν χρειάζονται ούτε Πεδία
+     Πρακτικής ούτε φορτωμένη λίστα μελών: είναι σύνδεσμοι. Αν έμπαιναν πιο
+     κάτω, όποιος δεν έχει συμπληρώσει πεδία δεν θα τα έβλεπε ΠΟΤΕ — θα
+     έπεφτε στην οθόνη «συμπλήρωσε τα πεδία σου» και θα κόλλαγε εκεί. */
+  if (scope === 'external') {
+    return (
+      <div className={wrapCls}>
+        {heading}
+        <ExternalNetworksPanel />
+      </div>
+    )
+  }
+
   /* ΤΟ ΚΕΝΟ ΔΕΝ ΕΙΝΑΙ ΣΦΑΛΜΑ — ΕΙΝΑΙ ΠΡΟΣΚΛΗΣΗ. Χωρίς δηλωμένα πεδία δεν
      υπάρχει τίποτα να ταιριάξει· η οθόνη λέει τι λείπει και πού πατάς. */
   if (me && myDomains === 0) {
     return (
       <div className="py-24 max-w-2xl mx-auto px-4 text-center">
-        <h2 className="text-2xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
+        <div className="flex flex-col items-center">{heading}</div>
         <p className="text-charcoal dark:text-white mb-6">
           Για να βρεθούν μέλη που συμπληρώνουν τη δουλειά σου, χρειάζονται τα
           <strong> Πεδία Πρακτικής</strong> σου. Οι προτάσεις βγαίνουν από αυτά.
@@ -187,9 +236,9 @@ export default function CollaboratorsSection({ me, onEditFields, cool }: Props) 
   }
 
   return (
-    <div className={`py-24 ${cool ? 'max-w-6xl mx-auto px-4' : 'max-w-7xl mx-auto px-4'}`}>
+    <div className={wrapCls}>
+      {heading}
       <div className="max-w-3xl mb-8">
-        <h2 className="text-2xl md:text-3xl font-bold text-charcoal dark:text-white mb-4">Πιθανοί Συνεργάτες</h2>
         <p className="text-charcoal dark:text-white">
           Μέλη που δουλεύουν στους <strong>ίδιους τομείς</strong> με εσένα, αλλά με
           <strong> άλλη πρακτική</strong> — εκεί γεννιούνται οι συνεργασίες. Έως {PER_FIELD}{' '}
