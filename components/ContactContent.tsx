@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { contactTopic } from '@/lib/contactTopics'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useAuth } from '@/components/AuthProvider'
@@ -391,6 +392,13 @@ function GeneralContactCard({ adminEmail }: { adminEmail: string }) {
                       placeholder="Όνομα (προαιρετικό)"
                       className="w-full px-3 py-2 text-sm rounded-xl border border-charcoal dark:border-gray-400 bg-white dark:bg-gray-700 text-charcoal dark:text-gray-100 placeholder-charcoal/60 dark:placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-coral dark:focus:ring-coral-light"
                     />
+                    <input
+                      type="text"
+                      name="subject"
+                      maxLength={200}
+                      placeholder="Θέμα (προαιρετικό)"
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-charcoal dark:border-gray-400 bg-white dark:bg-gray-700 text-charcoal dark:text-gray-100 placeholder-charcoal/60 dark:placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-coral dark:focus:ring-coral-light"
+                    />
                     <textarea
                       name="message"
                       required
@@ -516,8 +524,34 @@ function MemberContactCard({
   const [ccRecipients, setCcRecipients] = useState<string[]>([])
   const [toDropdownOpen, setToDropdownOpen] = useState(false)
   const [ccDropdownOpen, setCcDropdownOpen] = useState(false)
+  const [subject, setSubject] = useState('')
   const flipTimeout = useRef<NodeJS.Timeout | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+
+  /**
+   * ΑΦΟΡΜΗ ΑΠΟ ΑΛΛΗ ΟΘΟΝΗ: /contact?topic=…
+   *
+   * Η φόρμα ζει πίσω από κάρτα που γυρίζει, άρα ο σύνδεσμος δεν αρκεί να
+   * προσυμπληρώσει — πρέπει και να ΑΝΟΙΞΕΙ: γύρισμα κάρτας, άνοιγμα φόρμας,
+   * παραλήπτης, θέμα. Αλλιώς ο επισκέπτης προσγειώνεται σε μια κλειστή
+   * κάρτα και δεν καταλαβαίνει γιατί τον έστειλαν εδώ.
+   *
+   * Διαβάζεται από το `window.location`, ΟΧΙ με `useSearchParams`: εκείνο
+   * απαιτεί <Suspense> στο Next 15+ και έχει ήδη σπάσει build στο Vercel.
+   * Εδώ τρέχει μόνο στον browser, μετά το mount — καμία τέτοια απαίτηση.
+   *
+   * Τρέχει ΜΟΝΟ για συνδεδεμένο μέλος: χωρίς σύνδεση η πίσω όψη δείχνει
+   * την προτροπή «μόνο για μέλη» και δεν υπάρχει φόρμα να γεμίσει.
+   */
+  useEffect(() => {
+    if (!user) return
+    const topic = contactTopic(new URLSearchParams(window.location.search).get('topic'))
+    if (!topic) return
+    setIsFlipped(true)
+    setShowForm(true)
+    setSubject(topic.subject)
+    if (topic.to) setToRecipients(prev => (prev.includes(topic.to!) ? prev : [...prev, topic.to!]))
+  }, [user])
 
   // Close dropdowns on Escape
   useEffect(() => {
@@ -856,6 +890,18 @@ function MemberContactCard({
                             )}
                           </div>
                         </div>
+
+                        {/* Subject */}
+                        <p className="text-[10px] font-semibold text-charcoal dark:text-gray-100 uppercase tracking-wide mb-1">Θέμα</p>
+                        <input
+                          type="text"
+                          name="subject"
+                          maxLength={200}
+                          value={subject}
+                          onChange={e => setSubject(e.target.value)}
+                          placeholder="Θέμα (προαιρετικό)"
+                          className="w-full px-3 py-2 text-sm rounded-xl border border-charcoal dark:border-gray-400 bg-white dark:bg-gray-700 text-charcoal dark:text-gray-100 placeholder-charcoal/60 dark:placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-coral dark:focus:ring-coral-light"
+                        />
 
                         {/* Message */}
                         <textarea

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { checkCsrf } from '@/lib/csrf'
 import { confidentialityBubble } from '@/lib/emailDisclaimer'
+import { sanitizeSubject } from '@/lib/contactTopics'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024 // 5MB
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
     const attachment = formData.get('attachment') as File | null
     const toEmails = formData.get('to') as string | null
     const ccEmails = formData.get('cc') as string | null
+    const subject = sanitizeSubject(formData.get('subject') as string | null)
 
     // Validate required fields
     if (!email || !message) {
@@ -92,7 +94,13 @@ export async function POST(request: NextRequest) {
         to: toList,
         cc: ccList,
         reply_to: email,
-        subject: `Φόρμα Επικοινωνίας: ${name || 'Ανώνυμος'} - Culture for Change`,
+        /* Το θέμα του χρήστη ΠΡΩΤΑ, με τον αποστολέα από πίσω ώστε το
+           γραμματοκιβώτιο να ξεχωρίζει ποιος έγραψε χωρίς να ανοίξει το
+           μήνυμα. Χωρίς θέμα, μένει η παλιά μορφή — καμία παλινδρόμηση
+           για όποιον δεν συμπληρώσει το νέο πεδίο. */
+        subject: subject
+          ? `${subject} — ${name || 'Ανώνυμος'}`
+          : `Φόρμα Επικοινωνίας: ${name || 'Ανώνυμος'} - Culture for Change`,
         html: `
           <!DOCTYPE html>
           <html>
