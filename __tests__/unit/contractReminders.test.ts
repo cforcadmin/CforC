@@ -1,5 +1,6 @@
 import {
   buildBuckets, findUrgent, daysUntil, isDigestDay, weekAnchor, totalCount,
+  PAYMENT_LEAD_DAYS,
   type ReminderContract,
 } from '@/lib/contractReminders'
 
@@ -86,8 +87,42 @@ describe('υπενθυμίσεις συμβάσεων', () => {
     expect(u[0].logKey).toBe(`ready:${weekAnchor(TODAY)}`)
   })
 
-  it('η σύνοψη φεύγει μόνο Δευτέρα', () => {
-    expect(isDigestDay('2026-08-31')).toBe(true)   // Δευτέρα
-    expect(isDigestDay('2026-09-01')).toBe(false)  // Τρίτη
+  it('η σύνοψη φεύγει μόνο στις 15 του μήνα', () => {
+    expect(isDigestDay('2026-08-15')).toBe(true)   // 15η
+    expect(isDigestDay('2026-09-15')).toBe(true)   // 15η, άλλος μήνας
+    expect(isDigestDay('2026-08-14')).toBe(false)  // παραμονή
+    expect(isDigestDay('2026-08-16')).toBe(false)  // επομένη
+    expect(isDigestDay('2026-08-31')).toBe(false)  // Δευτέρα, αλλά όχι 15
+
+    /* Η 15η υπάρχει σε ΚΑΘΕ μήνα — και στον Φεβρουάριο, και στον δίσεκτο.
+       Με 29η ή 31η θα χρειαζόταν εφεδρική λύση· με τη 15η όχι. */
+    for (const m of ['01','02','03','04','05','06','07','08','09','10','11','12']) {
+      expect(isDigestDay(`2026-${m}-15`)).toBe(true)
+    }
+    expect(isDigestDay('2028-02-15')).toBe(true)   // δίσεκτο έτος
+  })
+
+  it('ΤΟ ΠΑΡΑΘΥΡΟ ΠΛΗΡΩΜΩΝ ΚΑΛΥΠΤΕΙ ΟΛΟ ΤΟ ΚΕΝΟ ΩΣ ΤΗΝ ΕΠΟΜΕΝΗ ΣΥΝΟΨΗ', () => {
+    /* Ο ΛΟΓΟΣ ΠΟΥ ΥΠΑΡΧΕΙ ΑΥΤΟ ΤΟ ΤΕΣΤ.
+       Η σύνοψη ήταν εβδομαδιαία με παράθυρο 7 ημερών — ταίριαζαν. Όταν
+       έγινε μηνιαία (7/12/2026), το παράθυρο έπρεπε να μεγαλώσει μαζί της:
+       αλλιώς μια πληρωμή της 25ης δεν φαίνεται ΠΟΥΘΕΝΑ μέχρι να γίνει
+       ληξιπρόθεσμη, γιατί η καθημερινή ειδοποίηση πιάνει λήξεις συμβάσεων
+       και εγκεκριμένες-αστάλτες, ΟΧΙ επερχόμενες πληρωμές.
+
+       Αν κάποιος ξαναμικρύνει το παράθυρο χωρίς να αλλάξει τη συχνότητα,
+       το τυφλό σημείο επιστρέφει αθόρυβα. Εδώ σκάει. */
+    expect(PAYMENT_LEAD_DAYS).toBeGreaterThanOrEqual(31)
+  })
+
+  it('πληρωμή τρεις εβδομάδες μπροστά μπαίνει στη σύνοψη', () => {
+    /* Η συγκεκριμένη περίπτωση που έσπαγε: σύνοψη 15/1, πληρωμή 5/2.
+       21 ημέρες μπροστά — έξω από το παλιό παράθυρο των 7, μέσα στο νέο. */
+    const b = buildBuckets([
+      c({ documentId: 'σε-21-ημέρες', NextPaymentDate: '2027-02-05', NextPaymentStatus: 'ΜΕΛΛΟΝΤΙΚΗ' }),
+      c({ documentId: 'σε-60-ημέρες', NextPaymentDate: '2027-03-16', NextPaymentStatus: 'ΜΕΛΛΟΝΤΙΚΗ' }),
+    ], '2027-01-15')
+    expect(b.paymentSoon.map(i => i.documentId)).toEqual(['σε-21-ημέρες'])
+    expect(b.overdue).toHaveLength(0)
   })
 })

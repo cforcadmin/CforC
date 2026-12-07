@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { recordRun, cronAuthorized, triggerOf, type RunNote } from '@/lib/ocRunLog'
 import { sendOcEmail, contractsDigestEmailHtml, contractUrgentEmailHtml, FINANCE_FROM, FINANCE_EMAIL, ADMIN_EMAIL, type DigestBlock, type DigestLine } from '@/lib/ocEmails'
 import { SEAT_MAILBOX } from '@/lib/ocRoles'
-import { buildBuckets, findUrgent, isDigestDay, totalCount, active, type ReminderContract, type ReminderItem } from '@/lib/contractReminders'
+import { buildBuckets, findUrgent, isDigestDay, totalCount, active, PAYMENT_LEAD_DAYS, EXPIRY_STEPS, type ReminderContract, type ReminderItem } from '@/lib/contractReminders'
 import { claimsNeedingReminder, daysSince, ageLabel, type ClaimForReminder } from '@/lib/expenseClaimReminders'
 import { expenseClaimReminderEmailHtml } from '@/lib/ocEmails'
 import { ocUrl } from '@/lib/siteUrl'
@@ -16,7 +16,7 @@ export const maxDuration = 60
  *  ΚΑΘΕ ΜΕΡΑ: οι δύο άμεσες ειδοποιήσεις (σύμβαση που λήγει μέσα σε 7 ημέρες,
  *              εγκεκριμένη πληρωμή που δεν στάλθηκε). Κάθε αφορμή στέλνεται
  *              ΜΙΑ φορά — το ReminderLog της σύμβασης το θυμάται.
- *  ΔΕΥΤΕΡΑ:    επιπλέον η εβδομαδιαία σύνοψη προς finance@, hello@, coordination@.
+ *  15η ΤΟΥ ΜΗΝΑ: επιπλέον η μηνιαία σύνοψη προς finance@, hello@, coordination@.
  *
  * Ένα cron αντί για δύο: το Vercel τα περιορίζει, και η καθημερινή εκτέλεση
  * χρειάζεται ούτως ή άλλως για τις άμεσες.
@@ -106,7 +106,7 @@ async function runJob(request: NextRequest, log: RunNote) {
     }
   }
 
-  // ── Β. Εβδομαδιαία σύνοψη (Δευτέρα)
+  // ── Β. Μηνιαία σύνοψη (15η του μήνα)
   let digest: { sent: boolean; needsAttention: number } | null = null
   if ((isDigestDay(today) || force) && (!only || only === 'digest')) {
     const b = buildBuckets(contracts, today)
@@ -114,8 +114,11 @@ async function runJob(request: NextRequest, log: RunNote) {
       { title: 'ΚΑΘΥΣΤΕΡΗΜΕΝΕΣ ΠΛΗΡΩΜΕΣ', hint: 'Η ημερομηνία πέρασε και η πληρωμή δεν έχει κλείσει.', lines: b.overdue.map(toLine), urgent: true },
       { title: 'ΕΤΟΙΜΟ ΓΙΑ eBANKING', hint: 'Εγκεκριμένα ποσά που δεν έχουν σταλεί ακόμη από την τράπεζα.', lines: b.readyToPay.map(toLine), urgent: true },
       { title: 'ΕΚΚΡΕΜΕΙ ΤΙΜΟΛΟΓΙΟ', hint: 'Περιμένουμε παραστατικό από τον/την συνεργάτη πριν πληρώσουμε.', lines: b.invoicePending.map(toLine) },
-      { title: 'ΕΠΟΜΕΝΕΣ ΔΟΣΕΙΣ', hint: 'Πληρωμές μέσα στις επόμενες 7 ημέρες.', lines: b.paymentSoon.map(toLine) },
-      { title: 'ΣΥΜΒΑΣΕΙΣ ΠΟΥ ΛΗΓΟΥΝ', hint: 'Λήξη μέσα στις επόμενες 45 ημέρες — η ανανέωση θέλει χρόνο.', lines: b.expiring.map(toLine) },
+      /* Οι αριθμοί ΒΓΑΙΝΟΥΝ από τις σταθερές που ορίζουν τα παράθυρα. Ήταν
+         γραμμένοι στο χέρι («7 ημέρες») και θα έλεγαν ψέματα την πρώτη φορά
+         που θα άλλαζε το παράθυρο — όπως τώρα, που έγινε 40. */
+      { title: 'ΕΠΟΜΕΝΕΣ ΔΟΣΕΙΣ', hint: `Πληρωμές μέσα στις επόμενες ${PAYMENT_LEAD_DAYS} ημέρες — ως την επόμενη σύνοψη.`, lines: b.paymentSoon.map(toLine) },
+      { title: 'ΣΥΜΒΑΣΕΙΣ ΠΟΥ ΛΗΓΟΥΝ', hint: `Λήξη μέσα στις επόμενες ${EXPIRY_STEPS[0]} ημέρες — η ανανέωση θέλει χρόνο.`, lines: b.expiring.map(toLine) },
       { title: 'ΕΛΗΞΑΝ ΜΕ ΑΝΟΙΧΤΗ ΠΛΗΡΩΜΗ', hint: 'Τελείωσαν, αλλά κάτι μένει να τακτοποιηθεί.', lines: b.endedOpen.map(toLine) },
       { title: 'ΑΣΥΜΦΩΝΙΕΣ ΣΤΟ ΜΗΤΡΩΟ', hint: 'Οι ημερομηνίες διαφωνούν με τις καταστάσεις που έχουν γραφτεί — μια διόρθωση αρκεί.', lines: b.inconsistencies.map(toLine) },
     ]

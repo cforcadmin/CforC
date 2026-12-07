@@ -10,6 +10,7 @@
 import { FINANCE_MONTHLY_STEPS, renderGuideHtml, adminPhrase } from './financeMonthlyGuide'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { confidentialityBubble, confidentialityBubbleRow, confidentialityBubbleBand } from '@/lib/emailDisclaimer'
+import { DIGEST_DAY_OF_MONTH } from '@/lib/contractReminders'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const FROM = 'Culture for Change <noreply@cultureforchange.net>'
@@ -2117,7 +2118,7 @@ export function monthReadyEmailHtml(
   return { subject: `Ο ${monthLabel} είναι έτοιμος για αποστολή στο λογιστήριο`, html }
 }
 
-/* ── Υπενθυμίσεις συμβάσεων: εβδομαδιαία σύνοψη + άμεση ειδοποίηση ───────── */
+/* ── Υπενθυμίσεις συμβάσεων: μηνιαία σύνοψη + άμεση ειδοποίηση ──────────── */
 
 export interface DigestLine {
   name: string
@@ -2236,7 +2237,7 @@ ${body}
 `
 }
 
-/** Εβδομαδιαία σύνοψη συμβάσεων — Δευτέρα πρωί, προς finance@, hello@, coordination@ */
+/** Μηνιαία σύνοψη συμβάσεων — 15η του μήνα, πρωί, προς finance@, hello@, coordination@ */
 export function contractsDigestEmailHtml(
   dateLabel: string,
   blocks: DigestBlock[],
@@ -2245,7 +2246,7 @@ export function contractsDigestEmailHtml(
 ): { subject: string; html: string } {
   const filled = blocks.filter(b => b.lines.length)
   const intro = filled.length === 0
-    ? `<p style="margin:0 0 20px 0;">Καμία εκκρεμότητα αυτή την εβδομάδα — και οι <strong>${totals.contracts}</strong> ενεργές συμβάσεις είναι σε τάξη.</p>`
+    ? `<p style="margin:0 0 20px 0;">Καμία εκκρεμότητα αυτόν τον μήνα — και οι <strong>${totals.contracts}</strong> ενεργές συμβάσεις είναι σε τάξη.</p>`
     : `<p style="margin:0 0 20px 0;"><strong>${totals.needsAttention}</strong> ${totals.needsAttention === 1 ? 'σημείο θέλει' : 'σημεία θέλουν'} προσοχή, από <strong>${totals.contracts}</strong> ενεργές συμβάσεις.</p>`
   const body = `
   <tr>
@@ -2255,11 +2256,11 @@ export function contractsDigestEmailHtml(
   </tr>
 ${filled.map(blockHtml).join('')}`
   return {
-    subject: `Συμβάσεις — εβδομαδιαία σύνοψη ${dateLabel}`,
-    html: shell('Συμβάσεις — εβδομαδιαία σύνοψη', 'ΕΒΔΟΜΑΔΙΑΙΑ ΣΥΝΟΨΗ',
+    subject: `Συμβάσεις — μηνιαία σύνοψη ${dateLabel}`,
+    html: shell('Συμβάσεις — μηνιαία σύνοψη', 'ΜΗΝΙΑΙΑ ΣΥΝΟΨΗ',
       `${totals.needsAttention} σημεία θέλουν προσοχή στις συμβάσεις.`,
       body, ocUrl, 'Άνοιγμα μητρώου συμβάσεων',
-      'Αυτόματη σύνοψη κάθε Δευτέρα. Ό,τι δεν χρειάζεται πια υπενθύμιση, σημείωσέ το «Χωρίς υπενθυμίσεις» στη σύμβαση.'),
+      `Αυτόματη σύνοψη στις ${DIGEST_DAY_OF_MONTH} κάθε μήνα. Ό,τι δεν χρειάζεται πια υπενθύμιση, σημείωσέ το «Χωρίς υπενθυμίσεις» στη σύμβαση.`),
   }
 }
 
