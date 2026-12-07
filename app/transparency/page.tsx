@@ -42,7 +42,11 @@ export default function TransparencyPage() {
   }
 
   const handleOpenFinancialReport2025 = () => {
-    window.open('https://drive.google.com/file/d/1h6QUPIi5be5aQ3-Cep8CslWzvmcl_H0w/view?usp=drivesdk', '_blank')
+    /* Σερβίρεται από το ΙΔΙΟ το site (public/), όχι από Drive: το υπογεγραμμένο
+       PDF είναι 144 KB και δεν εξαρτάται από δικαιώματα κοινοποίησης — ένας
+       σύνδεσμος Drive που αλλάζει ορατότητα σπάει σιωπηλά για τον επισκέπτη.
+       Ίδια σύμβαση με το /OdigosTsepis2025.pdf. */
+    window.open('/OikonomikosApologismos2025.pdf', '_blank')
   }
 
   const handleOpenFinancialReport = () => {
