@@ -55,8 +55,27 @@ function parseCSV(content) {
   return rows
 }
 
-async function updateMember(documentId, greekFields) {
-  const url = `${STRAPI_URL}/api/members/${documentId}`
+// documentId (από το CSV) → αριθμητικό id, που είναι ό,τι δέχεται το PUT των μελών
+async function fetchIdMap() {
+  const map = new Map()
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${STRAPI_URL}/api/members?fields[0]=Name&pagination[page]=${page}&pagination[pageSize]=100`, {
+      headers: { 'Authorization': `Bearer ${STRAPI_API_TOKEN}` }
+    })
+    if (!res.ok) throw new Error(`Δεν διαβάστηκαν τα μέλη: ${res.status}`)
+    const json = await res.json()
+    for (const m of json.data || []) map.set(m.documentId, m.id)
+    if (page >= (json.meta?.pagination?.pageCount || 1)) break
+  }
+  return map
+}
+
+async function updateMember(numericId, greekFields) {
+  /* ΑΡΙΘΜΗΤΙΚΟ id, ΟΧΙ documentId — ΜΟΝΟ ΓΙΑ ΤΑ ΜΕΛΗ.
+     Η συλλογή member έχει δικό της controller που καλεί
+     entityService.update(..., ctx.params.id): δέχεται ΜΟΝΟ το αριθμητικό id.
+     Με documentId απαντά γενικό 500 που μοιάζει με πεσμένο Strapi. */
+  const url = `${STRAPI_URL}/api/members/${numericId}`
 
   const response = await fetch(url, {
     method: 'PUT',
@@ -90,6 +109,9 @@ async function main() {
 
     console.log(`📁 Loaded ${rows.length} rows from ${filename}\n`)
 
+    const idMap = await fetchIdMap()
+    console.log(`🔑 ${idMap.size} μέλη στον χάρτη documentId → id\n`)
+
     let updated = 0
     let skipped = 0
     let failed = 0
@@ -108,8 +130,15 @@ async function main() {
       console.log(`[${i + 1}/${rows.length}] ${name}`)
       console.log(`   → ${greek}`)
 
+      const numericId = idMap.get(docId)
+      if (!numericId) {
+        console.log(`   ❌ Δεν βρέθηκε μέλος με documentId ${docId}`)
+        failed++
+        continue
+      }
+
       try {
-        await updateMember(docId, greek)
+        await updateMember(numericId, greek)
         console.log(`   ✅ Updated`)
         updated++
       } catch (error) {

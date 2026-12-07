@@ -227,7 +227,11 @@ async function fetchMembers() {
 
 // Update member FieldsOfWork
 async function updateMember(member, translatedFieldsOfWork) {
-  const url = `${STRAPI_URL}/api/members/${member.documentId || member.id}`
+  /* ΑΡΙΘΜΗΤΙΚΟ id, ΟΧΙ documentId — ΜΟΝΟ ΓΙΑ ΤΑ ΜΕΛΗ.
+     Η συλλογή member έχει δικό της controller που καλεί
+     entityService.update(..., ctx.params.id): δέχεται ΜΟΝΟ το αριθμητικό id.
+     Με documentId απαντά γενικό 500 που μοιάζει με πεσμένο Strapi. */
+  const url = `${STRAPI_URL}/api/members/${member.id}`
 
   const response = await fetch(url, {
     method: 'PUT',

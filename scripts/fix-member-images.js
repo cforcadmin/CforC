@@ -62,8 +62,12 @@ async function uploadImage(imageUrl, memberName) {
 }
 
 // Update member with new image ID
-async function updateMemberImage(documentId, imageId) {
-  const updateResponse = await fetch(`${STRAPI_URL}/api/members/${documentId}`, {
+async function updateMemberImage(numericId, imageId) {
+  /* ΑΡΙΘΜΗΤΙΚΟ id, ΟΧΙ documentId — ΜΟΝΟ ΓΙΑ ΤΑ ΜΕΛΗ.
+     Η συλλογή member έχει δικό της controller που καλεί
+     entityService.update(..., ctx.params.id): δέχεται ΜΟΝΟ το αριθμητικό id.
+     Με documentId απαντά γενικό 500 που μοιάζει με πεσμένο Strapi. */
+  const updateResponse = await fetch(`${STRAPI_URL}/api/members/${numericId}`, {
     method: 'PUT',
     headers: {
       'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
