@@ -47,6 +47,25 @@ const nextConfig = {
         destination: '/:path*',
         permanent: true,
       },
+
+      /* ΠΑΛΙΑ SLUG ΜΕΛΩΝ ΠΟΥ ΗΤΑΝ ΜΟΝΟ ΑΡΧΙΚΑ (7/12/2026).
+         Δεκαπέντε μέλη είχαν slug σαν «b-t» γραμμένο στο χέρι στο Strapi —
+         κανένας κώδικας δεν τα παράγει. Τα δύο παρακάτω ήταν τα ΜΟΝΑ με
+         ορατό προφίλ, άρα οι μόνες διευθύνσεις που μπορεί να έχει δει ή
+         καταγράψει κάποιος. Τα άλλα 13 είχαν κρυμμένο προφίλ.
+         ΣΕΙΡΑ: αυτές οι γραμμές έχουν νόημα ΜΟΝΟ αφού τρέξει το
+         `node scripts/populate-member-slugs.js --fix-initials --apply`,
+         αλλιώς στέλνουν σε σελίδα που δεν υπάρχει ακόμη. */
+      {
+        source: '/members/b-t',
+        destination: '/members/viky-triantafylloydi',
+        permanent: true,
+      },
+      {
+        source: '/members/s-m',
+        destination: '/members/santy-makropoylou',
+        permanent: true,
+      },
     ]
   },
   images: {

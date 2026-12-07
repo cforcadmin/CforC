@@ -19,7 +19,12 @@ if (!STRAPI_URL || !STRAPI_API_TOKEN) {
  */
 const greekToLatinMap = {
   'α': 'a', 'ά': 'a', 'Α': 'A', 'Ά': 'A',
-  'β': 'b', 'Β': 'B',
+  /* β → v, ΟΧΙ b. Μετρημένο στα ζωντανά δεδομένα (7/12/2026): και τα 4
+     μέλη με όνομα από Β έχουν slug με «v» (vivian-doympa, vasia-valkanioti,
+     violetta-tsitsiliani…), ΚΑΝΕΝΑ με «b». Ο χάρτης αντιφάσκει με κάθε
+     υπάρχουσα εγγραφή: η «Βαλεντίνα Σωκράτους» θα γινόταν
+     «baledina-sokratous» — λάθος γραμμένο όνομα σε δημόσια διεύθυνση. */
+  'β': 'v', 'Β': 'V',
   'γ': 'g', 'Γ': 'G',
   'δ': 'd', 'Δ': 'D',
   'ε': 'e', 'έ': 'e', 'Ε': 'E', 'Έ': 'E',
@@ -44,7 +49,11 @@ const greekToLatinMap = {
   'ω': 'o', 'ώ': 'o', 'Ω': 'O', 'Ώ': 'O',
   'αι': 'ai', 'ει': 'ei', 'οι': 'oi', 'ου': 'ou',
   'αυ': 'av', 'ευ': 'ev', 'ηυ': 'iv',
-  'μπ': 'b', 'ντ': 'd', 'γκ': 'g', 'γγ': 'ng',
+  /* ντ → nt, ΟΧΙ d: 8 υπάρχοντα slug γράφουν «nt» (giannis-harhantis,
+     eyaggelia-pelentridoy, marina-geronti…) και μόνο 1 γράφει «d» —
+     το «giolada-markopoylou», που είναι το ίδιο σφάλμα. Με «d» η
+     «Βίκυ Τριανταφυλλούδη» γινόταν «triadafylloydi». */
+  'μπ': 'b', 'ντ': 'nt', 'γκ': 'g', 'γγ': 'ng',
   'τσ': 'ts', 'τζ': 'tz'
 }
 
@@ -76,22 +85,40 @@ function generateSlug(name) {
   return slug
 }
 
+/**
+ * Slug που είναι μόνο αρχικά («b-t», «ml», «m-a-k») και όχι όνομα.
+ *
+ * Στις 7/12/2026 ήταν 15 μέλη, δύο από αυτά με ΟΡΑΤΟ προφίλ: η διεύθυνση
+ * τους ήταν /members/b-t. Δεν τα παράγει κανένας κώδικας — γράφτηκαν στο
+ * χέρι στο Strapi, γι' αυτό και το script τα προσπερνούσε ως «έχει ήδη slug».
+ */
+function isInitialsOnly(slug) {
+  return !slug.split('-').some(part => part.length >= 3)
+}
+
+const DRY_RUN = !process.argv.includes('--apply')
+const FIX_INITIALS = process.argv.includes('--fix-initials')
+
 async function populateSlugs() {
   try {
     console.log('📥 Fetching all members...')
 
-    const response = await fetch(`${STRAPI_URL}/api/members?pagination[limit]=1000`, {
-      headers: {
-        'Authorization': `Bearer ${STRAPI_API_TOKEN}`
+    /* ΤΟ pagination[limit]=1000 ΔΕΝ ΔΟΥΛΕΥΕΙ — το Strapi κόβει στα 100 ανά
+       σελίδα. Στις 7/12/2026 υπήρχαν 120 μέλη: τα 20 τελευταία δεν τα έβλεπε
+       καν αυτό το script, και η σύνοψη έλεγε «Total: 100» σαν να ήταν όλα. */
+    const members = []
+    for (let page = 1; ; page++) {
+      const response = await fetch(
+        `${STRAPI_URL}/api/members?pagination[page]=${page}&pagination[pageSize]=100`,
+        { headers: { 'Authorization': `Bearer ${STRAPI_API_TOKEN}` } }
+      )
+      if (!response.ok) {
+        throw new Error(`Failed to fetch members (page ${page}): ${response.statusText}`)
       }
-    })
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch members: ${response.statusText}`)
+      const data = await response.json()
+      members.push(...data.data)
+      if (data.meta.pagination.page >= data.meta.pagination.pageCount) break
     }
-
-    const data = await response.json()
-    const members = data.data
 
     console.log(`✅ Found ${members.length} members\n`)
 
@@ -102,18 +129,37 @@ async function populateSlugs() {
     for (const member of members) {
       const name = member.Name
       const currentSlug = member.Slug
-      const documentId = member.documentId
 
-      if (currentSlug) {
+      if (currentSlug && !(FIX_INITIALS && isInitialsOnly(currentSlug))) {
         console.log(`⏭️  Skipping "${name}" - already has slug: ${currentSlug}`)
         skipped++
         continue
       }
 
       const newSlug = generateSlug(name)
+      if (!newSlug) {
+        console.log(`⚠️  Skipping "${name}" - το όνομα δεν δίνει slug`)
+        skipped++
+        continue
+      }
+      if (newSlug === currentSlug) {
+        skipped++
+        continue
+      }
+
+      if (DRY_RUN) {
+        console.log(`   ${JSON.stringify(currentSlug)} → ${JSON.stringify(newSlug)}   (${name})`)
+        updated++
+        continue
+      }
 
       try {
-        const updateResponse = await fetch(`${STRAPI_URL}/api/members/${documentId}`, {
+        /* ΑΡΙΘΜΗΤΙΚΟ id, ΟΧΙ documentId. Η συλλογή `members` έχει δικό της
+           controller με entityService.update(..., ctx.params.id): με
+           documentId απαντά γενικό 500 που μοιάζει με πεσμένο Strapi.
+           Γραμμένο στο CLAUDE.md και στο patterns.md — αυτό το script το
+           αγνοούσε, άρα ΚΑΘΕ ενημέρωση που θα επιχειρούσε θα απέτυχε. */
+        const updateResponse = await fetch(`${STRAPI_URL}/api/members/${member.id}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
@@ -127,7 +173,7 @@ async function populateSlugs() {
         })
 
         if (!updateResponse.ok) {
-          throw new Error(`Failed to update: ${updateResponse.statusText}`)
+          throw new Error(`HTTP ${updateResponse.status}: ${(await updateResponse.text()).slice(0, 160)}`)
         }
 
         console.log(`✅ Updated "${name}" → ${newSlug}`)
@@ -139,6 +185,7 @@ async function populateSlugs() {
     }
 
     console.log('\n📊 Summary:')
+    if (DRY_RUN) console.log('   (ΔΟΚΙΜΗ — καμία εγγραφή· με --apply γράφει)')
     console.log(`   Updated: ${updated}`)
     console.log(`   Skipped: ${skipped}`)
     console.log(`   Failed: ${failed}`)
