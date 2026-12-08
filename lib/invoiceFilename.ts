@@ -104,14 +104,14 @@ function parseAmountToken(token: string): number | null {
   if (!t) return null
   if (hasEuro) {
     // με ρητό νόμισμα: δεκτή τελεία ή κόμμα, με ή χωρίς δεκαδικά
-    if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(t)) return null
+    if (!/^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$|^-?\d+([.,]\d{1,2})?$/.test(t)) return null
     const normalized = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
     const n = parseFloat(normalized)
     return Number.isFinite(n) ? n : null
   }
   // χωρίς νόμισμα: μόνο κόμμα + ΑΚΡΙΒΩΣ 2 δεκαδικά (αλλιώς μπορεί να είναι
   // αριθμός παραστατικού ή ημερομηνία)
-  if (!/^\d{1,3}(\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(t)) return null
+  if (!/^-?\d{1,3}(\.\d{3})*,\d{2}$|^-?\d+,\d{2}$/.test(t)) return null
   const n = parseFloat(t.replace(/\./g, '').replace(',', '.'))
   return Number.isFinite(n) ? n : null
 }
@@ -123,7 +123,7 @@ function parseAmountToken(token: string): number | null {
  */
 function parseAmountLoose(token: string): number | null {
   const t = token.replace(/€/g, '').replace(/EUR$/i, '').trim()
-  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(t)) return null
+  if (!/^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$|^-?\d+(,\d{1,2})?$/.test(t)) return null
   const n = parseFloat(t.replace(/\./g, '').replace(',', '.'))
   return Number.isFinite(n) ? n : null
 }
@@ -177,8 +177,12 @@ export function parseInvoiceFilename(filename: string): ParsedInvoiceName {
   const words: string[] = []
 
   for (const raw of rawTokens) {
-    // καθάρισμα από σκουπίδια άκρων («.4.03.2026», «26pdf», «#»)
-    let token = raw.replace(/^[.,\-#]+/, '').replace(/[.,\-#]+(?=$)/, '')
+    // καθάρισμα από σκουπίδια άκρων («.4.03.2026», «26pdf», «#») — ΟΜΩΣ το
+    // πρόσημο ΔΕΝ είναι σκουπίδι: «-10,00» είναι −10, ενώ «-15323» είναι ουρά
+    // αριθμού παραστατικού. Χωρίς αυτή τη διάκριση το μείον κοβόταν εδώ και το
+    // ποσό ξαναδιαβαζόταν ΘΕΤΙΚΟ — σιωπηλή αντιστροφή προσήμου.
+    const signed = /^-\d[\d.]*,\d{1,2}$/.test(raw.replace(/(pdf|png|jpe?g)$/i, ''))
+    let token = signed ? raw : raw.replace(/^[.,\-#]+/, '').replace(/[.,\-#]+(?=$)/, '')
     if (!token) continue
     // «3_3_26pdf» → «3_3_26»
     token = token.replace(/(pdf|png|jpg|jpeg)$/i, '')
@@ -260,7 +264,12 @@ export function parseInvoiceFilename(filename: string): ParsedInvoiceName {
 export function formatAmountForName(amount: number): string {
   const [int, dec] = Math.abs(amount).toFixed(2).split('.')
   const withDots = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${withDots},${dec}`
+  /* ΤΟ ΜΕΙΟΝ ΕΙΝΑΙ ΜΕΡΟΣ ΤΟΥ ΠΟΣΟΥ. Εξοδολόγιο που άφησε χρέος στο μέλος
+     είναι −10,00· χωρίς το πρόσημο το όνομα έλεγε «10,00», δηλαδή ακριβώς το
+     αντίθετο. Το πρόσημο κρίνεται ΜΕΤΑ τη στρογγυλοποίηση, ώστε ένα −0,001 να
+     μη γράφεται «-0,00». Οι δύο αναγνώστες παρακάτω το δέχονται. */
+  const sign = Math.round(amount * 100) < 0 ? '-' : ''
+  return `${sign}${withDots},${dec}`
 }
 
 /** Καθάρισμα κομματιού ονόματος από χαρακτήρες που μπερδεύουν το Drive */
