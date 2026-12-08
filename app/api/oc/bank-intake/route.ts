@@ -91,11 +91,27 @@ export async function POST(request: NextRequest) {
     // ημερομηνία πληρωμής (±2 ημέρες) + όνομα ή μοναδικότητα 1:1. Κάθε
     // σίγουρο fallback ταίριασμα ΣΦΡΑΓΙΖΕΤΑΙ με το txn id (self-healing) —
     // από την επόμενη επικόλληση το πιάνει το ακριβές επίπεδο.
-    const allRes = await strapi('/receipts?pagination[pageSize]=100' +
-      '&fields[0]=Number&fields[1]=TransactionId&fields[2]=Amount' +
+    /**
+     * ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ — το dedup είναι σωστό ΜΟΝΟ ΑΝ ΔΕΙ ΟΛΕΣ τις αποδείξεις.
+     * Το Strapi κόβει σιωπηλά στις 100: από την απόδειξη #101 η λίστα θα
+     * κοβόταν χωρίς καμία ένδειξη, ο έλεγχος διπλότυπων θα έβλεπε «καμία
+     * υπάρχουσα» και η οθόνη θα πρότεινε ΔΕΥΤΕΡΗ απόδειξη για κατάθεση που
+     * έχει ήδη τη δική της. 8/12/2026: 93 αποδείξεις — επτά από το όριο.
+     */
+    const allRes = await strapiAll('/receipts?' +
+      'fields[0]=Number&fields[1]=TransactionId&fields[2]=Amount' +
       '&fields[3]=PaymentDate&fields[4]=MemberName&fields[5]=PayerName' +
       '&fields[6]=Type&fields[7]=SubscriptionYear')
-    const allReceipts: any[] = allRes.json?.data || []
+    const allReceipts: any[] = allRes.data
+    /* Η ελλιπής ανάγνωση ΔΕΝ επιτρέπεται να μοιάζει με κανονικό αποτέλεσμα:
+       χωρίς αυτό, «δεν βρέθηκε διπλότυπο» σημαίνει και «δεν κοίταξα». */
+    if (!allRes.ok || allRes.truncated) {
+      warnings.push(
+        'ΠΡΟΣΟΧΗ: η ανάγνωση των υπαρχουσών αποδείξεων ήταν ΕΛΛΙΠΗΣ — ο έλεγχος '
+        + 'διπλότυπων ΔΕΝ είναι αξιόπιστος. Μην εκδώσεις αποδείξεις από αυτή τη '
+        + 'λίστα πριν ελεγχθεί η σύνδεση με το Strapi.'
+      )
+    }
     /**
      * ΜΙΑ ΚΑΤΑΘΕΣΗ ΜΠΟΡΕΙ ΝΑ ΕΧΕΙ ΠΟΛΛΕΣ ΑΠΟΔΕΙΞΕΙΣ.
      *
