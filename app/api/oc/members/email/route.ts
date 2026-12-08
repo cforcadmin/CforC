@@ -10,6 +10,7 @@ import { EMAIL_CHANGE_REQUEST_SOURCES } from '@/lib/memberEmailChangeOptions'
 import { owedSubscriptionYears, SUBSCRIPTION_FEE } from '@/lib/subscriptionOwed'
 import { normaliseGreek } from '@/lib/greekText'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { strapiAll } from '@/lib/strapiPaged'
 import { sendOcEmail, emailChangedEmailHtml, renewalClaimUrl, IT_FROM, IT_EMAIL, ADMIN_EMAIL } from '@/lib/ocEmails'
 
 /**
@@ -100,9 +101,15 @@ export async function GET(request: NextRequest) {
     // Όλα τα μέλη (λίγες εκατοντάδες) και φιλτράρισμα εδώ: το Strapi
     // «containsi» αγνοεί πεζά/κεφαλαία αλλά ΟΧΙ τόνους — «Γιωργος» δεν
     // θα έβρισκε ποτέ τον «Γιώργο».
-    const r = await strapi('/members?fields[0]=Name&fields[1]=EngName&fields[2]=Email&fields[3]=AM&pagination[limit]=1000&sort=Name:asc')
-    if (!r.ok) return NextResponse.json({ error: `Το Strapi δεν απάντησε (${r.status})` }, { status: 502 })
-    const matches = (r.json?.data || [])
+    /**
+     * ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ. Το `limit=1000` ΕΔΕΙΧΝΕ ότι τα φέρνει όλα, αλλά το
+     * Strapi το αγνοεί σιωπηλά πάνω από 100: μετρημένο 8/12/2026, 120 μέλη
+     * και η απάντηση 100. Είκοσι μέλη ΔΕΝ βρίσκονταν ΠΟΤΕ από αυτή την
+     * αναζήτηση — χωρίς σφάλμα, σαν να μην υπάρχουν στο μητρώο.
+     */
+    const r = await strapiAll('/members?fields[0]=Name&fields[1]=EngName&fields[2]=Email&fields[3]=AM&sort=Name:asc')
+    if (!r.ok) return NextResponse.json({ error: `Το Strapi δεν απάντησε (${r.status ?? 502})` }, { status: 502 })
+    const matches = (r.data || [])
       .filter((m: any) => [m.Name, m.EngName, m.Email].some(v => normaliseGreek(String(v || '')).includes(q)))
       .slice(0, 12)
       .map((m: any) => ({ docId: String(m.documentId || ''), name: String(m.Name || ''), engName: String(m.EngName || ''), am: m.AM ?? null, email: String(m.Email || '') }))

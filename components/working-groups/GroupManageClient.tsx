@@ -126,10 +126,25 @@ export default function GroupManageClient({ slug }: { slug: string }) {
   async function loadRoster() {
     if (roster.length) return
     try {
-      const r = await fetch('/api/strapi/members?fields[0]=Name&fields[1]=AM&pagination[limit]=1000&sort=Name:asc',
-        { cache: 'no-store' })
-      const j = await r.json().catch(() => null)
-      setRoster((j?.data || []).map((m: any) => ({ documentId: m.documentId, Name: m.Name, AM: m.AM })))
+      /**
+       * ΣΕΛΙΔΑ-ΣΕΛΙΔΑ. Το `limit=1000` ΕΔΕΙΧΝΕ ότι φέρνει όλο το μητρώο, αλλά
+       * το Strapi κόβει στα 100 ό,τι κι αν ζητηθεί: μετρημένο 8/12/2026, 120
+       * μέλη και η απάντηση 100. Είκοσι μέλη δεν εμφανίζονταν ΠΟΤΕ σε αυτή
+       * την αναζήτηση, άρα δεν μπορούσαν να μπουν σε ομάδα εργασίας — χωρίς
+       * κανένα μήνυμα, σαν να μην υπάρχουν.
+       */
+      const all: any[] = []
+      for (let page = 1; page <= 20; page++) {
+        const r = await fetch('/api/strapi/members?fields[0]=Name&fields[1]=AM&sort=Name:asc'
+          + `&pagination[page]=${page}&pagination[pageSize]=100`,
+          { cache: 'no-store' })
+        const j = await r.json().catch(() => null)
+        const batch: any[] = j?.data || []
+        all.push(...batch)
+        const pageCount = j?.meta?.pagination?.pageCount ?? 1
+        if (page >= pageCount || batch.length === 0) break
+      }
+      setRoster(all.map((m: any) => ({ documentId: m.documentId, Name: m.Name, AM: m.AM })))
     } catch { /* η αναζήτηση μένει άδεια — το λέει η οθόνη */ }
   }
 
