@@ -727,8 +727,12 @@ async function approveExpenses(month: string, body: any, memberId: string, seat:
         continue
       }
       if (!it?.issueDate) throw new Error('Λείπει ημερομηνία έκδοσης — μετονόμασε το αρχείο και ξανατρέξε την ανάλυση')
+      /* Το 0 και το αρνητικό ΕΙΝΑΙ ποσά (εξοδολόγιο που έκλεισε στα μηδενικά ή
+         άφησε χρέος στο μέλος). Ο έλεγχος είναι «υπάρχει αριθμός;». */
       const payable = Number(it?.payable)
-      if (!(payable > 0)) throw new Error('Λείπει ποσό')
+      if (String(it?.payable ?? '').trim() === '' || !Number.isFinite(payable)) {
+        throw new Error('Λείπει ποσό')
+      }
 
       // 1) γραμμή στο ΕΞΟΔΑ — δίνει το επίσημο Α/Α
       /* Ο ίδιος κανόνας και στην εγγραφή: ό,τι κι αν έστειλε η οθόνη, πληρωμή

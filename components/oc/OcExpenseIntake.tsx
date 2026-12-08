@@ -242,10 +242,22 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
     return !!st?.paymentDate && !!st?.issueDate && st.paymentDate < st.issueDate
   }
 
+  /**
+   * ΤΟ ΠΟΣΟ ΜΠΟΡΕΙ ΝΑ ΕΙΝΑΙ 0 Ή ΑΡΝΗΤΙΚΟ — ΚΑΙ ΠΑΛΙ ΕΙΝΑΙ ΠΟΣΟ.
+   * Εξοδολόγιο που έκλεισε στα μηδενικά (μετακίνηση και διαμονή
+   * αλληλοαναιρέθηκαν) ή που άφησε χρέος στο μέλος είναι κανονική γραμμή του
+   * μήνα· ο «Συμψηφισμός» υπάρχει ακριβώς γι' αυτήν. Το `> 0` τις κρατούσε
+   * ΟΛΕΣ εκτός, για πάντα, χωρίς τρόπο να καταχωρηθούν από πουθενά. Το ίδιο
+   * λάθος είχε ήδη διορθωθεί μία φορά παραπάνω, στο `withholding`.
+   * Ο έλεγχος που χρειάζεται είναι «υπάρχει αριθμός;», όχι «είναι θετικός;».
+   */
+  const hasAmount = (v: string | undefined) =>
+    String(v ?? '').trim() !== '' && Number.isFinite(Number(v))
+
   const ready = selected.filter(r => {
     if (isLink(r)) return true
     const st = state[r.fileId]
-    return st.issueDate && Number(st.payable) > 0 && !paidBeforeIssued(r.fileId)
+    return st.issueDate && hasAmount(st.payable) && !paidBeforeIssued(r.fileId)
   })
 
   async function approve() {
@@ -730,8 +742,8 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
                   )}
                   {!locked && !results[r.fileId]?.ok && (r.manual ? canManual : canIssue) && (
                     <button type="button" onClick={() => approveOne(r.fileId)}
-                      disabled={approving || (!link && (!st.issueDate || !(Number(st.payable) > 0)))}
-                      title={link ? 'Δένει το αρχείο στην υπάρχουσα γραμμή' : !st.issueDate ? 'Λείπει ημερομηνία έκδοσης' : !(Number(st.payable) > 0) ? 'Λείπει ποσό' : undefined}
+                      disabled={approving || (!link && (!st.issueDate || !hasAmount(st.payable)))}
+                      title={link ? 'Δένει το αρχείο στην υπάρχουσα γραμμή' : !st.issueDate ? 'Λείπει ημερομηνία έκδοσης' : !hasAmount(st.payable) ? 'Λείπει ποσό' : undefined}
                       className="ml-auto px-3 py-1 rounded-full bg-[#6A994E] text-white text-xs font-bold hover:opacity-90 disabled:opacity-40">
                       {link ? 'Σύνδεση' : 'Έγκριση'}
                     </button>
