@@ -38,6 +38,8 @@ interface MonthIncomeRecord {
   amount: number
   paymentDate: string | null
   method: string
+  /** Το παραστατικό στο Drive, όταν βρέθηκε ή δέθηκε αργότερα */
+  fileName: string | null
 }
 
 interface MonthExpense {
@@ -114,6 +116,9 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
   const [month, setMonth] = useState(defaultMonth())
   const [data, setData] = useState<MonthData | null>(null)
   const [loading, setLoading] = useState(false)
+  /* «χωρίς απόδειξη» μετριούνται ΟΣΕΣ δεν έχουν ακόμη αρχείο — όχι όλες οι
+     καταχωρήσεις χωρίς απόδειξη, που μπορεί να έχουν δεθεί με έγγραφο αργότερα. */
+  const noFileCount = data ? data.incomeRecords.filter(g => !g.fileName).length : 0
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [savingCat, setSavingCat] = useState<string | null>(null)
@@ -308,7 +313,7 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
                   <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Έσοδα</p>
                   <p className="text-xl font-bold text-charcoal dark:text-gray-100 notranslate">{eur(data.summary.income)}</p>
                   <p className="text-xs text-gray-400 dark:text-gray-500 notranslate">
-                    {data.receiptCount} αποδείξεις{data.incomeRecordCount > 0 && ` + ${data.incomeRecordCount} χωρίς απόδειξη`}
+                    {data.receiptCount} αποδείξεις{noFileCount > 0 && ` + ${noFileCount} χωρίς απόδειξη`}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-gray-50 dark:bg-gray-700/50 px-5 py-4">
@@ -377,10 +382,17 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
                         {data.incomeRecords.map(g => (
                           <tr key={`g-${g.aa}`} className="border-b border-gray-100 dark:border-gray-700">
                             <td className="py-2.5 pr-4 font-bold text-charcoal dark:text-gray-100 notranslate">{g.aa}</td>
+                            {/* «χωρίς απόδειξη» είναι ΚΑΤΑΣΤΑΣΗ, όχι ετικέτα του είδους:
+                                μόλις δεθεί αρχείο στην εγγραφή, η γραμμή το δείχνει. */}
                             <td className="py-2.5 pr-4 notranslate">
-                              <span className="px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 text-[10px] font-bold">
-                                χωρίς απόδειξη
-                              </span>
+                              {g.fileName ? (
+                                <span className="block max-w-[22rem] truncate text-charcoal dark:text-gray-100"
+                                  title={g.fileName}>{g.fileName}</span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 text-[10px] font-bold">
+                                  χωρίς απόδειξη
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 pr-4 text-gray-700 dark:text-gray-300">{g.payerName || g.description || '—'}</td>
                             <td className="py-2.5 pr-4 text-gray-500 dark:text-gray-400">{g.categoryLabel}</td>
