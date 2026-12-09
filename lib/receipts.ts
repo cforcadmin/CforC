@@ -123,6 +123,18 @@ export async function nextReceiptNumber(): Promise<number | null> {
  * χειρόγραφο αριθμό) ή διορθωτικές καταχωρήσεις από τον Financer.
  */
 export async function createReceipt(input: ReceiptInput, explicitNumber?: number): Promise<CreatedReceipt> {
+  /**
+   * ΜΕΤΡΗΤΑ ΚΑΙ ΑΡ. ΣΥΝΑΛΛΑΓΗΣ ΑΛΛΗΛΟΑΠΟΚΛΕΙΟΝΤΑΙ.
+   *
+   * Μια απόδειξη πληρώνεται ΕΙΤΕ στο χέρι ΕΙΤΕ με κατάθεση — «και τα δύο»
+   * δεν υπάρχει και το σύστημα δεν το υποστηρίζει. Εδώ είναι η πηγή: τα δύο
+   * πεδία γράφονταν ανεξάρτητα, οπότε μια μετρητή απόδειξη μπορούσε να
+   * αποκτήσει τραπεζικό Αρ. Συναλλαγής και να φαίνεται εξοφλημένη από
+   * κατάθεση που δεν έγινε ΠΟΤΕ.
+   */
+  if (input.paymentMethod === 'cash' && input.transactionId) {
+    throw new Error('Απόδειξη με μετρητά δεν μπορεί να έχει Αρ. Συναλλαγής τράπεζας')
+  }
   const issueDate = input.issueDate || athensToday()
   for (let attempt = 0; attempt < 3; attempt++) {
     const number = explicitNumber ?? await nextReceiptNumber()

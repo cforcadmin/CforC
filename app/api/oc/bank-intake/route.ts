@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
     const allRes = await strapiAll('/receipts?' +
       'fields[0]=Number&fields[1]=TransactionId&fields[2]=Amount' +
       '&fields[3]=PaymentDate&fields[4]=MemberName&fields[5]=PayerName' +
-      '&fields[6]=Type&fields[7]=SubscriptionYear')
+      '&fields[6]=Type&fields[7]=SubscriptionYear&fields[8]=PaymentMethod')
     const allReceipts: any[] = allRes.data
     /* Η ελλιπής ανάγνωση ΔΕΝ επιτρέπεται να μοιάζει με κανονικό αποτέλεσμα:
        χωρίς αυτό, «δεν βρέθηκε διπλότυπο» σημαίνει και «δεν κοίταξα». */
@@ -132,7 +132,22 @@ export async function POST(request: NextRequest) {
     const NAME_OK = 0.72
     const claimed = new Set<string>()          // documentIds που δέθηκαν σε πίστωση αυτού του run
     const fallbackMatches = new Map<string, Array<{ number: number; docId: string }>>()
-    const untagged = allReceipts.filter(e => !e.TransactionId)
+    /**
+     * ΜΕΤΡΗΤΑ ΔΕΝ ΔΕΝΟΝΤΑΙ ΣΕ ΚΑΤΑΘΕΣΗ — ΠΟΤΕ.
+     *
+     * Το fallback ψάχνει αποδείξεις με ίδιο ποσό ±2 ημέρες. Μια απόδειξη που
+     * πληρώθηκε στο χέρι ταιριάζει σε αυτά τα κριτήρια ΑΚΡΙΒΩΣ ΟΠΩΣ μια
+     * τραπεζική, οπότε μπορούσε να σφραγιστεί με τραπεζικό Αρ. Συναλλαγής:
+     * δύο διαφορετικοί άνθρωποι, μία κατάθεση, και η αληθινή κατάθεση να
+     * μένει χωρίς απόδειξη.
+     *
+     * Ο έλεγχος είναι ΑΡΝΗΤΙΚΟΣ (`!== 'cash'`) επίτηδες. Το `PaymentMethod`
+     * ΔΕΝ είναι required: μια παλιά απόδειξη μπορεί να το έχει κενό, και
+     * «κενό» σημαίνει «δεν ρωτήθηκε ποτέ», όχι «μετρητά». Το θετικό
+     * `=== 'bank'` θα την πετούσε έξω σιωπηλά.
+     * Μετρημένο 9/12/2026: 93 αποδείξεις — 86 bank, 7 cash, 0 κενά.
+     */
+    const untagged = allReceipts.filter(e => !e.TransactionId && e.PaymentMethod !== 'cash')
     for (const c of joined.credits) {
       if (!c.txnId || existingByTxn.has(c.txnId)) continue
       const window = untagged.filter(e =>
@@ -345,10 +360,28 @@ export async function PUT(request: NextRequest) {
     const r = await strapi(
       `/receipts?filters[Number][$eq]=${n}&pagination[limit]=1`
       + '&fields[0]=Number&fields[1]=Amount&fields[2]=MemberName&fields[3]=TransactionId'
-      + '&fields[4]=Type&fields[5]=SubscriptionYear&fields[6]=PaymentDate')
+      + '&fields[4]=Type&fields[5]=SubscriptionYear&fields[6]=PaymentDate'
+      + '&fields[7]=PaymentMethod')
     const hit = r.json?.data?.[0]
     if (!hit) return NextResponse.json({ error: `Η ΑΠ. ΕΙΣ. ${n} δεν βρέθηκε` }, { status: 404 })
     found.push(hit)
+  }
+
+  /**
+   * ΜΕΤΡΗΤΑ ΔΕΝ ΔΕΝΟΝΤΑΙ ΣΕ ΚΑΤΑΘΕΣΗ, ΟΥΤΕ ΜΕ ΤΟ ΧΕΡΙ.
+   *
+   * Η αυτόματη αντιστοίχιση τα αποκλείει πια, αλλά αυτή η διαδρομή δέχεται
+   * αριθμούς που πληκτρολογεί άνθρωπος — και ένα λάθος ψηφίο αρκεί. Το
+   * μήνυμα λέει ΠΟΙΑ απόδειξη και ΓΙΑΤΙ, ώστε να φαίνεται ότι το λάθος είναι
+   * ο αριθμός, όχι η κατάθεση.
+   */
+  const cashOnes = found.filter(f => f.PaymentMethod === 'cash')
+  if (cashOnes.length) {
+    return NextResponse.json({
+      error: `Η ΑΠ. ΕΙΣ. ${cashOnes.map(c => c.Number).join(', ')} πληρώθηκε με ΜΕΤΡΗΤΑ `
+        + '— δεν μπορεί να δεθεί σε τραπεζική κατάθεση. Έλεγξε τον αριθμό· αν όντως '
+        + 'πληρώθηκε με κατάθεση, άλλαξε πρώτα τον τρόπο πληρωμής στην απόδειξη.',
+    }, { status: 409 })
   }
 
   // Ήδη δεμένη ΑΛΛΟΥ; Τότε κάτι δεν στέκει — δεν την κλέβουμε σιωπηλά.
