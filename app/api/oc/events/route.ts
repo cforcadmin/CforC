@@ -5,6 +5,7 @@ import { resolveOcAccess, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, OC_SEAT_MODE_COOKIE } from '@/lib/ocSeatMode'
 import { validateEventDraft } from '@/lib/ocEventForm'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { strapiAll } from '@/lib/strapiPaged'
 
 export const maxDuration = 60
 
@@ -132,11 +133,13 @@ export async function GET(request: NextRequest) {
   if (!slug) {
     const [evRes, regRes] = await Promise.all([
       strapi('/events?populate[Sessions]=true&sort=StartDate:desc&pagination[limit]=200'),
-      // Μόνο ό,τι χρειάζεται ο μετρητής — ΟΧΙ ολόκληρες οι δηλώσεις
-      strapi('/event-registrations?fields[0]=Status&fields[1]=ProposalSubmitted&populate[event][fields][0]=Slug&pagination[limit]=1000'),
+      // Μόνο ό,τι χρειάζεται ο μετρητής — ΟΧΙ ολόκληρες οι δηλώσεις.
+      // ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ: οι δηλώσεις ήταν 91 στις 9/12/2026 και το `limit=1000`
+      // γυρίζει 100 — εννιά δηλώσεις μακριά από σιωπηλά λάθος μετρητές.
+      strapiAll('/event-registrations?fields[0]=Status&fields[1]=ProposalSubmitted&populate[event][fields][0]=Slug'),
     ])
     const counts = new Map<string, { confirmed: number; pending: number; proposals: number }>()
-    for (const r of regRes.json?.data || []) {
+    for (const r of regRes.data || []) {
       const s = r.event?.Slug
       if (!s) continue
       const c = counts.get(s) || { confirmed: 0, pending: 0, proposals: 0 }
