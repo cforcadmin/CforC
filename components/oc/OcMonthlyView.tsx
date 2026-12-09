@@ -207,9 +207,11 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
   }, [open, month, load])
 
   const [dispatchNote, setDispatchNote] = useState<string | null>(null)
+  /** Ξεχωριστή από το `confirming` της αποστολής: δύο κουμπιά, δύο επιβεβαιώσεις */
+  const [resending, setResending] = useState(false)
 
-  async function act(action: 'ready' | 'dispatch') {
-    setConfirming(false); setClosing(true); setDispatchNote(null)
+  async function act(action: 'ready' | 'dispatch' | 'resend') {
+    setConfirming(false); setResending(false); setClosing(true); setDispatchNote(null)
     try {
       const res = await fetch('/api/oc/monthly-close', {
         method: 'POST',
@@ -222,6 +224,12 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
         setDispatchNote(d.viaFallback
           ? `Το αρχείο στάλθηκε στο finance@ για προώθηση (δεν έχει οριστεί email λογιστηρίου).`
           : `Το αρχείο στάλθηκε στο ${d.to}.`)
+      }
+      if (action === 'resend') {
+        const what = d.addedCount > 0
+          ? `${d.addedCount} ${d.addedCount === 1 ? 'νέα εγγραφή' : 'νέες εγγραφές'} από την προηγούμενη αποστολή`
+          : 'χωρίς νέες εγγραφές — διόρθωση σε υπάρχουσες γραμμές'
+        setDispatchNote(`Η διορθωμένη έκδοση στάλθηκε στο ${d.to} (${what}).`)
       }
       await load(month)
     } catch (err: any) {
@@ -624,6 +632,40 @@ export default function OcMonthlyView({ mode, canReady = false, canDispatch = fa
                         {closing ? 'Σήμανση…' : 'Ναι'}
                       </button>
                       <button type="button" onClick={() => setConfirming(false)} disabled={closing}
+                        className="px-5 py-2 rounded-full border border-gray-300 dark:border-gray-600 text-sm text-charcoal dark:text-gray-200">
+                        Άκυρο
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Στάδιο 2β — Διαχείριση: ΕΠΑΝΑΠΟΣΤΟΛΗ ήδη σταλμένου μήνα.
+                  Πριν υπήρχε μόνο ένας δρόμος: χειροκίνητο σβήσιμο της
+                  σφραγίδας SentAt από τη βάση (9/12/2026). */}
+              {mode === 'admin' && data.status === 'sent' && !data.backfilled && (
+                <div className="flex flex-wrap items-center gap-4">
+                  {!resending ? (
+                    <button type="button" onClick={() => setResending(true)}
+                      disabled={!canDispatch || closing}
+                      title={canDispatch ? 'Ξαναστέλνει τον μήνα με σήμανση «διορθωμένη έκδοση»' : 'Μόνο Διαχείριση (Admin/IT)'}
+                      className="px-6 py-2.5 rounded-full border-2 border-coral text-coral text-sm font-bold hover:bg-coral/10 disabled:opacity-40">
+                      Επαναποστολή διορθωμένης έκδοσης ↻
+                    </button>
+                  ) : (
+                    <>
+                      <span className="text-sm font-medium text-charcoal dark:text-gray-200">
+                        Να ξαναφύγει ο {monthLabel(month)} στο λογιστήριο; Το γράμμα και το συνημμένο θα λένε
+                        ρητά ότι <strong>αντικαθιστούν</strong> την αποστολή
+                        {data.close?.sentAt ? ` της ${new Date(data.close.sentAt).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' })}` : ''},
+                        και θα απαριθμούν ό,τι προστέθηκε από τότε. Τώρα: {data.count} έσοδα ({eur(data.summary.income)})
+                        και {data.expenseCount} έξοδα ({eur(data.summary.expenses)}).
+                      </span>
+                      <button type="button" onClick={() => act('resend')} disabled={closing}
+                        className="px-5 py-2 rounded-full bg-coral text-white text-sm font-bold hover:bg-coral/90 disabled:opacity-40">
+                        {closing ? 'Αποστολή…' : 'Ναι, επαναποστολή'}
+                      </button>
+                      <button type="button" onClick={() => setResending(false)} disabled={closing}
                         className="px-5 py-2 rounded-full border border-gray-300 dark:border-gray-600 text-sm text-charcoal dark:text-gray-200">
                         Άκυρο
                       </button>

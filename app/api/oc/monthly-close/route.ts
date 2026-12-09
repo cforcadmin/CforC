@@ -26,6 +26,16 @@ import { strapiFetch } from '@/lib/strapiFetch'
  *    'dispatch' → «Αποστολή στο λογιστήριο» (ΜΟΝΟ Διαχείριση/IT): χτίζει το
  *                 CSV του μήνα με ΑΜΦΟΤΕΡΑ τα τμήματα και το στέλνει στο
  *                 ACCOUNTANT_EMAIL (fallback: finance@).
+ *    'resend'   → ΕΠΑΝΑΠΟΣΤΟΛΗ ήδη σταλμένου μήνα (ΜΟΝΟ Διαχείριση/IT): ίδια
+ *                 ακριβώς διαδρομή, αλλά το γράμμα και το συνημμένο φέρουν
+ *                 ορατή σήμανση «διορθωμένη έκδοση» και λίστα με ό,τι
+ *                 προστέθηκε από την προηγούμενη αποστολή.
+ *
+ *                 ΓΙΑΤΙ ΥΠΑΡΧΕΙ: 9/12/2026, ένα τιμολόγιο Νοεμβρίου βρέθηκε
+ *                 μετά την αποστολή. Ο σχεδιασμένος δρόμος (μπλοκ Γ, «εκ των
+ *                 υστέρων» στον επόμενο μήνα) δεν ήταν αυτό που ήθελε η
+ *                 Διαχείριση· η επαναποστολή απαίτησε ΧΕΙΡΟΚΙΝΗΤΟ σβήσιμο της
+ *                 σφραγίδας SentAt από τη βάση. Δεν ξαναγίνεται έτσι.
  */
 
 const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
@@ -114,9 +124,10 @@ async function authorize(gate: Gate) {
   }
   const access = await resolveOcAccess(decoded.memberId)
   if (!access.isBoard) return { error: NextResponse.json({ error: 'Δεν επιτρέπεται' }, { status: 403 }) }
+  let activeSeat: OcSeat | null = null
   if (gate !== 'board') {
     const seatCookie = cookieStore.get('oc-last-seat')?.value as OcSeat | undefined
-    const activeSeat: OcSeat | null =
+    activeSeat =
       effectiveSeat(access.seats as OcSeat[], seatCookie, cookieStore.get(OC_SEAT_MODE_COOKIE)?.value)
     if (gate === 'financer' && activeSeat !== 'financer') {
       return { error: NextResponse.json({ error: 'Μόνο ο/η Financer' }, { status: 403 }) }
@@ -125,7 +136,7 @@ async function authorize(gate: Gate) {
       return { error: NextResponse.json({ error: 'Μόνο Διαχείριση (Admin/IT)' }, { status: 403 }) }
     }
   }
-  return { memberId: decoded.memberId }
+  return { memberId: decoded.memberId, seat: activeSeat }
 }
 
 function validMonth(raw: string | null): string {
@@ -429,7 +440,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Μη έγκυρο αίτημα' }, { status: 400 })
   }
-  const action = body?.action === 'dispatch' ? 'dispatch' : 'ready'
+  const action = body?.action === 'dispatch' ? 'dispatch'
+    : body?.action === 'resend' ? 'resend'
+    : 'ready'
   const auth = await authorize(action === 'ready' ? 'financer' : 'admin')
   if ('error' in auth) return auth.error
 
@@ -467,13 +480,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, month, status: 'ready', notified })
     }
 
-    // ---- dispatch: αρχείο μήνα → λογιστήριο ----
+    // ---- dispatch / resend: αρχείο μήνα → λογιστήριο ----
     if (!existing?.ReadyAt) {
       return NextResponse.json({ error: 'Ο μήνας δεν έχει εγκριθεί από τον/τη Financer ακόμη' }, { status: 409 })
     }
-    if (existing.SentAt) {
+    if (action === 'dispatch' && existing.SentAt) {
       return NextResponse.json({ error: `Ο μήνας ${month} έχει ήδη σταλεί στο λογιστήριο` }, { status: 409 })
     }
+    if (action === 'resend' && !existing.SentAt) {
+      return NextResponse.json({ error: `Ο μήνας ${month} δεν έχει σταλεί ακόμη — χρησιμοποίησε την «Αποστολή στο λογιστήριο»` }, { status: 409 })
+    }
+    /** Η σφραγίδα που αντικαθιστούμε — και η γραμμή βάσης για το «τι άλλαξε» */
+    const prevSentAt: string | null = action === 'resend' ? String(existing.SentAt) : null
 
     // Έσοδα + έξοδα του μήνα για το αρχείο
     const { from, to } = monthRange(month)
@@ -481,7 +499,8 @@ export async function POST(request: NextRequest) {
       strapi(`/receipts?filters[PaymentDate][$gte]=${from}&filters[PaymentDate][$lte]=${to}` +
         '&sort[0]=PaymentDate:asc&sort[1]=Number:asc&pagination[limit]=500' +
         '&fields[0]=Number&fields[1]=Type&fields[2]=Amount&fields[3]=MemberName' +
-        '&fields[4]=PaymentDate&fields[5]=IssueDate&fields[6]=SubscriptionYear&fields[7]=PaymentMethod&fields[8]=Aa'),
+        // createdAt: η επαναποστολή το χρειάζεται για να πει ΤΙ προστέθηκε
+        '&fields[4]=PaymentDate&fields[5]=IssueDate&fields[6]=SubscriptionYear&fields[7]=PaymentMethod&fields[8]=Aa&fields[9]=createdAt'),
       strapi(`/income-records?filters[Month][$eq]=${month}&sort=Aa:asc&pagination[limit]=500`),
       strapi(`/expenses?filters[Month][$eq]=${month}&filters[State][$eq]=approved&sort[0]=IssueDate:asc&pagination[limit]=500`),
     ])
@@ -494,10 +513,60 @@ export async function POST(request: NextRequest) {
       + incomeRecords.reduce((s: number, r: any) => s + (Number(r.Amount) || 0), 0)
     const expenseTotal = expenses.reduce((s: number, e: any) => s + (Number(e.PayableAmount) || 0), 0)
 
+    /**
+     * Τι προστέθηκε από την προηγούμενη αποστολή.
+     *
+     * Υπολογίζεται από τα ΙΔΙΑ δεδομένα που έχουμε ήδη (χρόνος δημιουργίας
+     * απόδειξης / έγκρισης εξόδου) — καμία νέα συλλογή, κανένα στιγμιότυπο
+     * του προηγούμενου γράμματος. Το τίμημα: πιάνει ΠΡΟΣΘΗΚΕΣ, όχι διόρθωση
+     * ποσού πάνω σε γραμμή που υπήρχε ήδη. Όταν η λίστα βγει κενή, το γράμμα
+     * το λέει ρητά αντί να υπονοεί ότι δεν άλλαξε τίποτα.
+     */
+    const addedSincePrev: Array<{ block: 'income' | 'expense'; aa: string | null; title: string; detail: string | null; amount: string }> = []
+    if (prevSentAt) {
+      const t = Date.parse(prevSentAt)
+      const isNew = (iso: any) => !!iso && Date.parse(String(iso)) > t
+      for (const r of receipts) {
+        if (!isNew(r.createdAt)) continue
+        addedSincePrev.push({
+          block: 'income', aa: r.Aa || null,
+          title: `ΑΠ. ΕΙΣ. ${r.Number} · ${r.MemberName || ''}`.trim(),
+          detail: [TYPE_LABELS[r.Type as ReceiptType] || r.Type, r.PaymentDate ? `πληρωμή ${r.PaymentDate}` : null].filter(Boolean).join(' · ') || null,
+          amount: money(r.Amount),
+        })
+      }
+      for (const g of incomeRecords) {
+        if (!isNew(g.createdAt)) continue
+        addedSincePrev.push({
+          block: 'income', aa: g.Aa || null,
+          title: g.PayerName || g.Description || g.DocRef || '(έσοδο χωρίς απόδειξη)',
+          detail: [INCOME_RECORD_LABELS[g.Category] || g.Category || null, g.PaymentDate ? `πληρωμή ${g.PaymentDate}` : null].filter(Boolean).join(' · ') || null,
+          amount: money(g.Amount),
+        })
+      }
+      for (const e of expenses) {
+        if (!isNew(e.ApprovedAt)) continue
+        addedSincePrev.push({
+          block: 'expense', aa: e.Aa || null,
+          title: e.SupplierName || e.DocNumber || e.DocRef || '(έξοδο)',
+          detail: [e.DocNumber || e.DocRef || null, e.IssueDate ? `έκδοση ${e.IssueDate}` : null].filter(Boolean).join(' · ') || null,
+          amount: money(e.PayableAmount),
+        })
+      }
+    }
+    const prevSentLabel = prevSentAt
+      ? new Date(prevSentAt).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Athens' })
+      : null
+
     // CSV με BOM ώστε το Excel να διαβάζει σωστά τα ελληνικά.
     const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`
     const lines: string[] = []
     lines.push(`ΜΗΝΙΑΙΑ ΕΙΚΟΝΑ CULTURE FOR CHANGE — ${month}`)
+    // Το συνημμένο ταξιδεύει ΧΩΡΙΣΤΑ από το γράμμα: η σήμανση πρέπει να είναι
+    // και μέσα στο αρχείο, αλλιώς δύο CSV δίπλα-δίπλα δεν ξεχωρίζουν.
+    if (prevSentLabel) {
+      lines.push(`ΔΙΟΡΘΩΜΕΝΗ ΕΚΔΟΣΗ — αντικαθιστά την αποστολή της ${prevSentLabel}`)
+    }
     lines.push('')
     lines.push('Α. ΕΣΟΔΑ')
     lines.push(['Α/Α', 'Παραστατικό', 'Ονοματεπώνυμο / Πληρωτής', 'Τύπος', 'Ημ. πληρωμής', 'Ημ. έκδοσης', 'Έτος συνδρομής', 'Τρόπος', 'Ποσό (€)'].map(esc).join(';'))
@@ -598,12 +667,18 @@ export async function POST(request: NextRequest) {
       balance: fmt(total - expenseTotal),
       signerName: adminSigner?.name || adminSigner?.engName || 'Culture for Change — Διαχείριση',
       viaFallback,
+      ...(prevSentLabel ? { resend: { prevSentLabel, added: addedSincePrev } } : {}),
     })
     const sent = await sendOcEmailResult(to_, tpl.subject, tpl.html, {
       from: ADMIN_FROM,
       replyTo: ADMIN_EMAIL,
       cc: [FINANCE_EMAIL, ADMIN_EMAIL],
-      attachments: [{ filename: `CforC-μηνιαία-εικόνα-${month}.csv`, content: Buffer.from(csv, 'utf8').toString('base64') }],
+      attachments: [{
+        // Ίδιο όνομα = το δεύτερο αρχείο πέφτει πάνω στο πρώτο στον φάκελο
+        // λήψεων του λογιστηρίου, σιωπηλά. Η διορθωμένη έκδοση παίρνει δικό της.
+        filename: `CforC-μηνιαία-εικόνα-${month}${prevSentAt ? '-διορθωμένη' : ''}.csv`,
+        content: Buffer.from(csv, 'utf8').toString('base64'),
+      }],
     })
     if (!sent.ok) {
       // Ο παραλήπτης στο μήνυμα: συνήθως εκεί κρύβεται το λάθος (κενή ή
@@ -615,10 +690,19 @@ export async function POST(request: NextRequest) {
 
     const upd = await strapi(`/monthly-closes/${existing.documentId}`, 'PUT', {
       SentAt: new Date().toISOString(),
-      SentBy: `admin:${auth.memberId}`,
+      // Η επαναποστολή ΔΗΛΩΝΕΤΑΙ στη σφραγίδα: «resend:<έδρα>:<μέλος>». Το
+      // πρόθεμα διαβάζεται μόνο από τον έλεγχο /^backfill/ πιο πάνω, οπότε
+      // δεν μπερδεύει τίποτα — και η επόμενη επαναποστολή μετρά το «τι
+      // άλλαξε» από ΑΥΤΗ τη στιγμή, που είναι και το σωστό.
+      SentBy: action === 'resend'
+        ? `resend:${auth.seat || 'admin'}:${auth.memberId}`
+        : `admin:${auth.memberId}`,
     })
     if (!upd.ok) return NextResponse.json({ error: 'Το email στάλθηκε αλλά η σήμανση απέτυχε — έλεγξε το Strapi' }, { status: 502 })
-    return NextResponse.json({ ok: true, month, status: 'sent', to: to_, viaFallback })
+    return NextResponse.json({
+      ok: true, month, status: action === 'resend' ? 'resent' : 'sent', to: to_, viaFallback,
+      addedCount: addedSincePrev.length,
+    })
   } catch (err) {
     console.error('monthly-close POST failed:', err)
     return NextResponse.json({ error: 'Αποτυχία' }, { status: 502 })

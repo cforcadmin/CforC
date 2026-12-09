@@ -1741,6 +1741,19 @@ export interface MonthlyDispatchInput {
   }>
   expenseFolderUrl?: string | null
   incomeFolderUrl?: string | null
+  /**
+   * ΕΠΑΝΑΠΟΣΤΟΛΗ: το γράμμα ΑΝΤΙΚΑΘΙΣΤΑ ένα που έχει ήδη φτάσει στο λογιστήριο.
+   *
+   * Χωρίς ορατή σήμανση ο/η λογίστρια έχει δύο μηνύματα με ΙΔΙΟ θέμα, δύο
+   * συνημμένα με ΙΔΙΟ όνομα, και τίποτα που να λέει ποιο από τα δύο ισχύει —
+   * δηλαδή ο πιο σιωπηλός τρόπος να δουλέψει κανείς πάνω σε λάθος αρχείο.
+   */
+  resend?: {
+    /** Πότε στάλθηκε αυτό που αντικαθίσταται, π.χ. «9/12/2026 13:54» */
+    prevSentLabel: string
+    /** Ό,τι προστέθηκε από τότε· κενό όταν η διόρθωση έγινε πάνω σε υπάρχουσα γραμμή */
+    added: Array<{ block: 'income' | 'expense'; aa: string | null; title: string; detail: string | null; amount: string }>
+  }
 }
 
 export function monthlyDispatchEmailHtml(
@@ -1752,6 +1765,7 @@ export function monthlyDispatchEmailHtml(
     expenseLines, expenseCount, expenseTotal, balance,
     lateItems = [], expenseFolderUrl = null, incomeFolderUrl = null,
     signerName = 'Culture for Change — Διαχείριση', viaFallback = false,
+    resend,
   } = input
   const count = incomeCount + expenseCount
   const total = incomeTotal
@@ -1807,9 +1821,44 @@ export function monthlyDispatchEmailHtml(
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
       <p style="margin:0 0 20px 0;">Αγαπητοί συνεργάτες,</p>
-      <p style="margin:0 0 20px 0;">σας αποστέλλουμε τη μηνιαία εικόνα εσόδων και εξόδων του σωματείου για τον μήνα <strong>${monthLabel}</strong>. Επισυνάπτεται αναλυτικό αρχείο με ${count} παραστατικά (${incomeCount} εσόδων, ${expenseCount} εξόδων).</p>
+      ${resend ? `
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#FEF6E7;border-radius:16px;border:2px solid #E0A106;margin:0 0 20px 0;">
+        <tr>
+          <td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;color:#2D2D2D;">
+            <strong style="font-size:13px;letter-spacing:1.2px;color:#8A6200;">⚠ ΔΙΟΡΘΩΜΕΝΗ ΕΚΔΟΣΗ</strong><br>
+            Το μήνυμα αυτό <strong>αντικαθιστά</strong> τη μηνιαία εικόνα ${monthLabel} που σας στείλαμε στις ${resend.prevSentLabel}. Ισχύει το <strong>παρόν</strong> — παρακαλούμε αγνοήστε το προηγούμενο συνημμένο.
+          </td>
+        </tr>
+      </table>` : ''}
+      <p style="margin:0 0 20px 0;">σας αποστέλλουμε τη ${resend ? 'διορθωμένη ' : ''}μηνιαία εικόνα εσόδων και εξόδων του σωματείου για τον μήνα <strong>${monthLabel}</strong>. Επισυνάπτεται αναλυτικό αρχείο με ${count} παραστατικά (${incomeCount} εσόδων, ${expenseCount} εξόδων).</p>
     </td>
   </tr>
+
+  ${resend ? `
+  <!-- Τι άλλαξε από την προηγούμενη αποστολή -->
+  <tr>
+    <td class="px" style="padding:8px 48px 8px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:#FEF6E7;border-radius:16px;border:1px solid #EFD6A0;">
+        <tr>
+          <td style="padding:20px 24px 16px 24px;">
+            <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:18px;letter-spacing:1.2px;color:#8A6200;font-weight:bold;">ΤΙ ΑΛΛΑΞΕ ΑΠΟ ΤΗΝ ΠΡΟΗΓΟΥΜΕΝΗ ΑΠΟΣΤΟΛΗ</p>
+            ${resend.added.length > 0 ? `
+            <p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#5A5A5A;">Προστέθηκαν οι παρακάτω εγγραφές. Τα σύνολα του συνημμένου τις περιλαμβάνουν ήδη.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${resend.added.map(a => `
+              <tr>
+                <td style="padding:6px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#2D2D2D;border-top:1px solid #EFD6A0;">
+                  <strong>${a.block === 'income' ? 'Έσοδο' : 'Έξοδο'}</strong> · ${a.aa || '—'}<br>
+                  ${a.title}${a.detail ? `<br><span style="color:#5A5A5A;">${a.detail}</span>` : ''}
+                </td>
+                <td align="right" valign="top" style="padding:6px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#2D2D2D;font-weight:bold;border-top:1px solid #EFD6A0;white-space:nowrap;">${a.amount} €</td>
+              </tr>`).join('')}
+            </table>` : `
+            <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#5A5A5A;">Δεν προστέθηκαν νέες εγγραφές: η διόρθωση έγινε πάνω σε στοιχεία που ήδη περιλαμβάνονταν (ποσό, επωνυμία, κατηγορία ή ημερομηνία). Παρακαλούμε χρησιμοποιήστε το <strong>νέο</strong> συνημμένο.</p>`}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>` : ''}
 
   <!-- Totals box -->
   <tr>
@@ -1928,7 +1977,12 @@ export function monthlyDispatchEmailHtml(
 </body>
 </html>
 `
-  return { subject: `Μηνιαία εικόνα εσόδων-εξόδων ${monthLabel} — Culture for Change`, html }
+  return {
+    subject: resend
+      ? `Μηνιαία εικόνα εσόδων-εξόδων ${monthLabel} — ΔΙΟΡΘΩΜΕΝΗ ΕΚΔΟΣΗ — Culture for Change`
+      : `Μηνιαία εικόνα εσόδων-εξόδων ${monthLabel} — Culture for Change`,
+    html,
+  }
 }
 
 /**
