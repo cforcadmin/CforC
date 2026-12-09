@@ -158,9 +158,15 @@ scripts/
 **Strapi v5 Data Structure**
 - Strapi v5 removed the `attributes` wrapper - data is now directly on the object
 - Media fields require explicit population: `?populate=Visuals` or `?populate=*`
-- Pagination defaults to 25 items, and **Strapi silently caps every page at 100** —
-  `pagination[limit]=1000` returns 100 with no error. For a full dataset use
-  `strapiAll()` from `lib/strapiPaged.ts` (server) or loop `pagination[page]` until
+- Pagination defaults to 25 items. **The page cap is OURS, not Strapi's** — it lives in
+  `StrapiDBforCforC/config/api.ts` (`rest.maxLimit`) and was **raised 100 → 1000 on
+  9/12/2026**, after a year of code writing `pagination[limit]=1000` believing it was
+  fighting a platform limit. Changing it needs a push to the Strapi repo **and** a
+  Strapi Cloud redeploy
+- **A bigger cap is not «give me everything».** Every query still receives only the
+  number *it itself* asks for: `limit=200` against a 250-row collection truncates just
+  as silently as before, with no error. For a full dataset use `strapiAll()` from
+  `lib/strapiPaged.ts` (server) or loop `pagination[page]` until
   `meta.pagination.pageCount` (client)
 - All Strapi API calls are centralized in `lib/strapi.ts`
 
@@ -293,10 +299,12 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 **Performance:**
 - Use Next.js Image component for all images
 - Lazy load components below the fold when practical
-- Never write `pagination[limit]=1000`: Strapi caps at 100 and says nothing. Use
-  `strapiAll()` (`lib/strapiPaged.ts`) for anything that can exceed 100. A bare
-  limit is only for a deliberately small slice — a top-12 list, a 1-row existence
-  check — and the comment must say which
+- Never write a bare `pagination[limit]=N` for «all the X». Since 9/12/2026 the cap is
+  1000, so the query gets min(N, 1000, collection size) — and when the collection
+  overtakes N it truncates in silence, exactly as at 100. Use `strapiAll()`
+  (`lib/strapiPaged.ts`) for anything that can grow. A bare limit is only for a
+  deliberately small slice — a top-12 list, a 1-row existence check — and the comment
+  must say which
 - Minimize client-side JavaScript by preferring Server Components
 
 **Internationalization:**
@@ -340,8 +348,11 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
    υπάρχουν ΣΗΜΕΡΑ — μέτρησέ τα με `pagination[pageSize]=1` και διάβασε το
    `meta.pagination.total`, μην τα υποθέσεις — και (β) τι γίνεται στο 101ο. Αν η
    απάντηση στο (β) είναι «δεν ξέρω», το ερώτημα είναι λάθος.
-   Το Strapi κόβει στα 100 ΣΙΩΠΗΛΑ: κανένα σφάλμα, κανένα μήνυμα. Η αποτυχία
-   γράφεται ΙΔΙΑ με το κανονικό αποτέλεσμα — «δεν βρέθηκε» αντί «δεν κοίταξα».
+   Το Strapi κόβει ΣΙΩΠΗΛΑ στο `rest.maxLimit` του `StrapiDBforCforC/config/api.ts`
+   — **1000 από τις 9/12/2026, 100 πριν από αυτό** — ή στον αριθμό που ζήτησες, όποιο
+   είναι μικρότερο. Κανένα σφάλμα, κανένα μήνυμα. Η αποτυχία γράφεται ΙΔΙΑ με το
+   κανονικό αποτέλεσμα — «δεν βρέθηκε» αντί «δεν κοίταξα». Το ανέβασμα του ορίου
+   ΜΕΤΑΚΙΝΗΣΕ τον γκρεμό, δεν τον κατάργησε.
    Ερώτημα που φιλτράρει σε φυσικά μικρό υποσύνολο (ένας μήνας, μία αίτηση, ένα
    email) είναι ασφαλές· γράψε στο σχόλιο ΓΙΑΤΙ είναι.
    Μετρημένο 8/12/2026, τρία σημεία έπασχαν μαζί: η αναζήτηση μέλους του OC και ο
