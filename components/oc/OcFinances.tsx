@@ -78,7 +78,7 @@ const CONNECTION_MESSAGES: Record<string, { title: string; detail: string }> = {
 
 export default function OcFinances({ canIssue, canManual = false, canRemind, members, subMembers, canContracts = false, contractsReadOnly = false, seat = null }: {
   canIssue: boolean
-  /** IT: μόνο χειροκίνητες καταχωρήσεις εξόδων */
+  /** IT ή Ταμίας: γραμμή εξόδου ΧΩΡΙΣ αρχείο (χειροκίνητη καταχώρηση) */
   canManual?: boolean
   canRemind: boolean
   members: MemberOption[]
@@ -740,7 +740,7 @@ export default function OcFinances({ canIssue, canManual = false, canRemind, mem
 
       {/* Μηνιαία επικόλληση κινήσεων τράπεζας */}
       {series?.seeded ? (
-        <OcBankIntake key="intake" canIssue={canIssue} canManual={canManual} members={members} onIssued={() => load()} />
+        <OcBankIntake key="intake" canIssue={canIssue} canManual={canManual} seat={seat} members={members} onIssued={() => load()} />
       ) : null}
 
       {/* Μηνιαία εικόνα: έγκριση μήνα από Financer (η αποστολή: Διαχείριση) */}

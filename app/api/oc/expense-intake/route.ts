@@ -10,6 +10,7 @@ import { getSupplierAliases, lookupAlias, upsertSupplierAlias, type ExpenseCateg
 import { buildApprovedFilename } from '@/lib/invoiceFilename'
 import { parseKiniseis } from '@/lib/bankStatement'
 import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
+import { manualEntryNote } from '@/lib/manualExpenseNote'
 import { strapiFetch } from '@/lib/strapiFetch'
 import { financeWebApp } from '@/lib/financeWebApp'
 
@@ -231,12 +232,13 @@ export async function POST(request: NextRequest) {
     const items: any[] = Array.isArray(body?.items) ? body.items : []
     const settlements: any[] = Array.isArray(body?.settlements) ? body.settlements : []
     const manualCount = items.filter(it => String(it?.fileId || '').startsWith('manual-')).length
-    if (activeSeat === 'it') {
-      if (manualCount !== items.length || settlements.length > 0) {
-        return NextResponse.json({ error: 'Το IT εγκρίνει μόνο χειροκίνητες καταχωρήσεις' }, { status: 403 })
-      }
-    } else if (manualCount > 0) {
-      return NextResponse.json({ error: 'Οι χειροκίνητες καταχωρήσεις γίνονται μόνο από το IT — επικοινώνησε με το it@' }, { status: 403 })
+    // Το IT εγκρίνει ΜΟΝΟ χειροκίνητες γραμμές. Ο/η Ταμίας εγκρίνει τα δικά
+    // του/της — και από 9/12/2026 ΚΑΙ τις χειροκίνητες: ένα παραστατικό που
+    // δεν περνά από τη ροή (χωρίς αρχείο, όνομα αδιάβαστο) έστελνε τον/την
+    // Ταμία στο it@ για μια γραμμή που ήξερε ο/η ίδιος/α. Η σήμανση στις
+    // Σημειώσεις λέει ποιος την έκανε, άρα το ίχνος δεν χάνεται.
+    if (activeSeat === 'it' && (manualCount !== items.length || settlements.length > 0)) {
+      return NextResponse.json({ error: 'Το IT εγκρίνει μόνο χειροκίνητες καταχωρήσεις' }, { status: 403 })
     }
     return approveExpenses(month, body, decoded.memberId, activeSeat)
   }
@@ -698,10 +700,11 @@ async function approveExpenses(month: string, body: any, memberId: string, seat:
   for (const it of items) {
     const fileId = String(it?.fileId || '')
     // Χειροκίνητη γραμμή (χωρίς αρχείο, από το «Προσθήκη» του intake):
-    // ίδια ροή, αλλά χωρίς αρχείο και ΜΕ σήμανση στις Σημειώσεις — βάση και ΕΞΟΔΑ
+    // ίδια ροή, αλλά χωρίς αρχείο και ΜΕ σήμανση στις Σημειώσεις — βάση και
+    // ΕΞΟΔΑ — που ονομάζει την έδρα που την καταχώρησε (IT ή Ταμίας)
     const isManual = fileId.startsWith('manual-')
     const notes = isManual
-      ? `Χειροκίνητη καταχώρηση από IT (χωρίς αρχείο)${it.notes ? ` — ${it.notes}` : ''}`
+      ? `${manualEntryNote(seat)}${it.notes ? ` — ${it.notes}` : ''}`
       : (it.notes || null)
     try {
       // Σύνδεση αρχείου με ΥΠΑΡΧΟΥΣΑ γραμμή (χωρίς αρχείο, π.χ. backfill):

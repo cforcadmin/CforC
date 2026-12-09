@@ -852,7 +852,7 @@ export default function OcShell({ seats, initialSeat, wearingSeat = null, seatMo
           {activeSection === 'finances' && (
             <OcFinances
               canIssue={activeSeat === 'financer'}
-              canManual={activeSeat === 'it'}
+              canManual={activeSeat === 'it' || activeSeat === 'financer'}
               canRemind={activeSeat === 'financer' || activeSeat === 'community'}
               canContracts={activeSeat === 'financer' || activeSeat === 'admin' || activeSeat === 'it' || activeSeat === 'coordinator'}
               contractsReadOnly={activeSeat === 'coordinator'}

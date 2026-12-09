@@ -72,9 +72,10 @@ const KIND_LABEL: Record<IntakeRow['kind'], string> = {
 
 const inputCls = OC_FIELD_XS
 
-export default function OcBankIntake({ canIssue, canManual = false, members, onIssued }: {
+export default function OcBankIntake({ canIssue, canManual = false, seat = null, members, onIssued }: {
   canIssue: boolean
   canManual?: boolean
+  seat?: string | null
   members: MemberOption[]
   onIssued: () => void
 }) {
@@ -661,7 +662,7 @@ export default function OcBankIntake({ canIssue, canManual = false, members, onI
           )}
 
           {/* Β. ΕΞΟΔΑ — παραστατικά Drive + χρεώσεις της ίδιας επικόλλησης */}
-          <OcExpenseIntake canIssue={canIssue} canManual={canManual} month={month} kiniseis={kiniseis}
+          <OcExpenseIntake canIssue={canIssue} canManual={canManual} seat={seat} month={month} kiniseis={kiniseis}
             onCarriedMatched={ids => setMatchedPrev(new Set(ids))} />
         </div>
       )}

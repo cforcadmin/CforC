@@ -5,6 +5,7 @@ import { notifyFinanceChanged } from '@/lib/ocFinanceEvents'
 import { detectStatementMonths, formatMonthEl } from '@/lib/bankStatement'
 import { isExpenseClaimSupplier } from '@/lib/expenseClaims'
 import { OC_FIELD_XS } from '@/components/shared/controlTokens'
+import { manualEntryActor } from '@/lib/manualExpenseNote'
 
 /**
  * Β. ΕΞΟΔΑ — παραστατικά του μήνα από το Drive → λίστα ελέγχου.
@@ -12,7 +13,13 @@ import { OC_FIELD_XS } from '@/components/shared/controlTokens'
  * Καμία εγγραφή εδώ: ο parser διαβάζει ΜΟΝΟ το όνομα του αρχείου, το
  * μητρώο προμηθευτών συμπληρώνει επωνυμία/ΑΦΜ/κατηγορία, και οι χρεώσεις
  * της τράπεζας (από την κοινή επικόλληση) δίνουν ποσό και ημ. πληρωμής.
- * Όλα τα πεδία με τιμή είναι ΕΠΕΞΕΡΓΑΣΙΜΑ — εκτός από Α/Α και ημ. έκδοσης.
+ * Όλα τα πεδία με τιμή είναι ΕΠΕΞΕΡΓΑΣΙΜΑ — εκτός από Α/Α και ημ. έκδοσης,
+ * που βγαίνουν από το όνομα του αρχείου.
+ *
+ * Η ΧΕΙΡΟΚΙΝΗΤΗ γραμμή δεν έχει όνομα αρχείου, άρα δεν έχει και πηγή για την
+ * ημ. έκδοσης: όσο το πεδίο ήταν readOnly σε ΚΑΘΕ γραμμή, η γραμμή αυτή δεν
+ * μπορούσε να εγκριθεί ΠΟΤΕ — το κουμπί «Έγκριση» έμενε για πάντα γκρι με
+ * «Λείπει ημερομηνία έκδοσης». Νεκρό κουμπί, ως τις 9/12/2026.
  */
 
 const CATEGORIES = ['Office Expenses', 'Services', 'Travel and Accommodation', 'Others'] as const
@@ -70,10 +77,12 @@ const inputCls = OC_FIELD_XS
 const lockedCls = 'w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 cursor-not-allowed'
 const labelCls = 'block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-0.5'
 
-export default function OcExpenseIntake({ canIssue, canManual = false, month, kiniseis, onCarriedMatched }: {
+export default function OcExpenseIntake({ canIssue, canManual = false, seat = null, month, kiniseis, onCarriedMatched }: {
   canIssue: boolean
-  /** IT: προσθήκη + έγκριση ΜΟΝΟ χειροκίνητων γραμμών */
+  /** Προσθήκη + έγκριση γραμμής ΧΩΡΙΣ αρχείο: IT (μόνο αυτές) ή Ταμίας (όλη η ροή) */
   canManual?: boolean
+  /** Η ενεργή έδρα — σημαίνει τη χειροκίνητη καταχώρηση ονομαστικά */
+  seat?: string | null
   month: string
   kiniseis: string
   /** documentIds παλαιότερων ανεξόφλητων που βρέθηκαν στις κινήσεις (✓ στη λίστα του γονέα) */
@@ -233,6 +242,9 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
     }))
     setAddingManual(false)
   }
+
+  /** Ό,τι θα γραφτεί στις Σημειώσεις — ίδιο κείμενο με τον server */
+  const manualActor = manualEntryActor(seat)
 
   const selected = rows.filter(r => state[r.fileId]?.include && !results[r.fileId]?.ok)
   const isLink = (r: IntakeRow) => !!r.existing && r.existing.hasFile === false
@@ -757,9 +769,14 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
                       <input type="text" className={lockedCls} value={st.aa} readOnly tabIndex={-1} />
                     </div>
                     <div>
-                      <label className={labelCls}>Ημ. έκδοσης (κλειδωμένη)</label>
-                      <input type="text" className={lockedCls}
-                        value={st.issueDate || '— λείπει από το όνομα —'} readOnly tabIndex={-1} />
+                      <label className={labelCls}>{r.manual ? 'Ημ. έκδοσης' : 'Ημ. έκδοσης (κλειδωμένη)'}</label>
+                      {r.manual ? (
+                        <input type="date" className={inputCls} value={st.issueDate}
+                          onChange={e => patch(r.fileId, { issueDate: e.target.value })} />
+                      ) : (
+                        <input type="text" className={lockedCls}
+                          value={st.issueDate || '— λείπει από το όνομα —'} readOnly tabIndex={-1} />
+                      )}
                     </div>
                     <div className="lg:col-span-2">
                       <label className={labelCls}>Παραστατικό</label>
@@ -887,11 +904,6 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
                 </button>
               </>
             )}
-            {canIssue && !canManual && (
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                Χρειάζεται χειροκίνητη καταχώρηση (π.χ. αρχείο που δεν διαβάζεται); Επικοινώνησε με το IT (<a href="mailto:it@cultureforchange.net" className="text-coral underline">it@</a>) — γίνεται μόνο από εκεί.
-              </span>
-            )}
             {canManual && !confirming && !addingManual && (
               <button type="button" onClick={() => setAddingManual(true)} disabled={approving}
                 className="px-5 py-2.5 rounded-full border-2 border-fuchsia-500 text-fuchsia-800 dark:text-fuchsia-100 text-sm font-bold hover:bg-fuchsia-500/15 disabled:opacity-40"
@@ -901,14 +913,28 @@ export default function OcExpenseIntake({ canIssue, canManual = false, month, ki
             )}
             {addingManual && (
               <div className="w-full rounded-2xl border-2 border-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-950/60 p-4 text-sm text-fuchsia-950 dark:text-fuchsia-50">
-                <p className="font-bold mb-1">⚠ Χειροκίνητη καταχώρηση (IT) — μόνο σε ακραίες περιπτώσεις</p>
+                <p className="font-bold mb-1">⚠ Χειροκίνητη καταχώρηση — μόνο σε ακραίες περιπτώσεις</p>
+                {seat === 'it' ? (
+                  <p className="mb-3">
+                    Πριν προχωρήσεις: ο/η <strong>Ταμίας</strong> έχει κάνει τον οικονομικό έλεγχο (τράπεζα,
+                    παραστατικό, ποσά) και σου έχει εξηγήσει γιατί δεν πέρασε από την κανονική ροή. Εσύ έλεγξε
+                    <strong> τι έχει ήδη καταχωρηθεί</strong> (βάση και ΕΞΟΔΑ — να μη διπλογραφεί), κατάλαβε τι
+                    δεν δούλεψε στον κώδικα και διόρθωσέ το, και μόνο τότε πρόσθεσε τη γραμμή.
+                  </p>
+                ) : (
+                  <p className="mb-3">
+                    Χρησιμοποίησέ τη μόνο όταν το παραστατικό <strong>δεν μπορεί</strong> να περάσει από την
+                    κανονική ροή: δεν υπάρχει αρχείο, ή το όνομα δεν διαβάζεται και δεν γίνεται να
+                    μετονομαστεί. Αν λείπει μόνο το σωστό όνομα, διόρθωσέ το στο Drive και ξανατρέξε την
+                    ανάλυση — η κανονική ροή αφήνει πλήρες ίχνος. Πριν προχωρήσεις έλεγξε
+                    <strong> τι έχει ήδη καταχωρηθεί</strong> (βάση και ΕΞΟΔΑ — να μη διπλογραφεί).
+                  </p>
+                )}
                 <p className="mb-3">
-                  Πριν προχωρήσεις: ο/η <strong>Financer</strong> έχει κάνει τον οικονομικό έλεγχο (τράπεζα,
-                  παραστατικό, ποσά) και σου έχει εξηγήσει γιατί δεν πέρασε από την κανονική ροή. Εσύ έλεγξε
-                  <strong> τι έχει ήδη καταχωρηθεί</strong> (βάση και ΕΞΟΔΑ — να μη διπλογραφεί), κατάλαβε τι
-                  δεν δούλεψε στον κώδικα και διόρθωσέ το, και μόνο τότε πρόσθεσε τη γραμμή. Θα σημανθεί
-                  «Χειροκίνητη καταχώρηση από IT» στη βάση και στο ΕΞΟΔΑ και περνά από τον ίδιο έλεγχο
-                  υποχρεωτικών πεδίων πριν την έγκριση.
+                  Θα σημανθεί «Χειροκίνητη καταχώρηση από {manualActor}» στη βάση και στο ΕΞΟΔΑ και περνά από
+                  τον ίδιο έλεγχο υποχρεωτικών πεδίων πριν την έγκριση. Η <strong>ημ. έκδοσης</strong> δεν
+                  βγαίνει από πουθενά εδώ — γράψ' τη με το χέρι· χωρίς αυτή και χωρίς ποσό η γραμμή δεν
+                  εγκρίνεται.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={addManualRow}
