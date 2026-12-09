@@ -15,6 +15,7 @@ import { getAccessToken, SCOPES, googleConfigured } from '@/lib/googleAuth'
 // ξαναγράφαμε εδώ, ο έλεγχος μπορούσε να κοιτάζει άλλο αρχείο από τη λειτουργία
 // — και ακριβώς αυτό έγινε με την Ημερήσια διάταξη (29/9/2026).
 import { CRON_JOBS, fetchRunLog, fetchLoggingSince, latestPerJob } from '@/lib/ocRunLog'
+import { strapiAll } from '@/lib/strapiPaged'
 import { overdueMs, lastDueAt } from '@/lib/cronSchedule'
 import { CONTRACTS_SHEET_ID } from '@/lib/contractsSheet'
 import { LIBRARY_SHEET_ID } from '@/lib/librarySheet'
@@ -329,16 +330,16 @@ export async function GET() {
      * απορριφθείσες σβήνονται με το χέρι. Ο κώδικας δείχνει, δεν σβήνει.
      */
     guard('applications', 'Αιτήσεις εγγραφής', async () => {
-      const q = '/api/membership-applications?pagination[limit]=100'
-        + '&fields[0]=ApplicationState&fields[1]=DecisionDate'
-      const res = await strapiFetch(`${STRAPI_URL}${q}`, {
-        headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` }, cache: 'no-store',
-      })
-      if (!res.ok) return { state: 'unknown' as const, detail: `Strapi ${res.status}` }
-      const j = await res.json()
-      const rows: { ApplicationState?: string; DecisionDate?: string }[] = j?.data || []
-      // Το Strapi κόβει στα 100· αν υπάρχουν κι άλλες, το λέμε αντί να σιωπήσουμε
-      const total = j?.meta?.pagination?.total ?? rows.length
+      /* ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ. Ο έλεγχος διάβαζε 100 από τις 107 αιτήσεις (μετρημένο
+         9/12/2026). Δεν σιωπούσε — το έγραφε στην ετυμηγορία — αλλά «ελέγχθηκαν
+         100 από 107» σε έναν έλεγχο ΥΓΕΙΑΣ είναι μισή απάντηση σε ερώτημα που
+         κοστίζει δύο σελίδες να απαντηθεί ολόκληρο. Το σκέλος παρακάτω μένει:
+         πιάνει πια το όριο ασφαλείας του strapiAll, όχι το σιωπηλό 100. */
+      const r = await strapiAll<{ ApplicationState?: string; DecisionDate?: string }>(
+        '/membership-applications?fields[0]=ApplicationState&fields[1]=DecisionDate')
+      if (!r.ok) return { state: 'unknown' as const, detail: `Strapi ${r.status ?? '—'}` }
+      const rows = r.data
+      const total = r.total
       const days = (iso?: string) =>
         iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null
       const decided = (x: { ApplicationState?: string }) =>

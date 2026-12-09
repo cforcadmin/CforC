@@ -19,6 +19,7 @@
  */
 
 import vercelConfig from '@/vercel.json'
+import { strapiAll } from '@/lib/strapiPaged'
 
 const STRAPI_URL = process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL
 const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN
@@ -152,19 +153,19 @@ export async function recordRun<T>(
 /** Οι εγγραφές των τελευταίων ημερών, νεότερη πρώτη */
 export async function fetchRunLog(days = RUN_LOG_RETENTION_DAYS): Promise<RunLogRow[]> {
   const since = new Date(Date.now() - days * 86400_000).toISOString()
-  const qs = [
-    'pagination[limit]=500',
-    'sort[0]=StartedAt:desc',
-    `filters[StartedAt][$gte]=${encodeURIComponent(since)}`,
-  ].join('&')
-  const r = await strapi(`/oc-run-logs?${qs}`)
+  /* ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ, ΟΧΙ `limit=500`.
+     9/12/2026, μετρημένο: 284 εγγραφές μέσα στις 90 ημέρες διατήρησης — το
+     ερώτημα ζητούσε 500 και έπαιρνε 100. Η ΜΟΝΗ οθόνη που υπάρχει για να μη
+     σιωπούν οι αποτυχίες έδειχνε το νεότερο τρίτο τους. */
+  const r = await strapiAll<RunLogRow>(
+    `/oc-run-logs?sort[0]=StartedAt:desc&filters[StartedAt][$gte]=${encodeURIComponent(since)}`)
   // Το 404 έχει μία πολύ συγκεκριμένη σημασία και αξίζει δικό της μήνυμα: η
   // συλλογή δεν έχει ακόμη δημιουργηθεί ή δεν της δόθηκαν δικαιώματα στο
   // Strapi Cloud. Ο κώδικας από μόνος του δεν φτιάχνει τη βάση.
   if (r.status === 404) throw new Error('η συλλογή δεν υπάρχει ακόμη στο Strapi Cloud')
   if (r.status === 403) throw new Error('χωρίς δικαίωμα ανάγνωσης — δες τα Roles στο Strapi')
-  if (!r.ok) throw new Error(`Strapi ${r.status}`)
-  return (r.json?.data || []) as RunLogRow[]
+  if (!r.ok) throw new Error(`Strapi ${r.status ?? '—'}`)
+  return r.data
 }
 
 /**

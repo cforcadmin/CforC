@@ -13,6 +13,7 @@ import {
   pageChromeHtml, cardPreviewHtml, contentRecord,
 } from '@/lib/ocContent'
 import { strapiFetch } from '@/lib/strapiFetch'
+import { strapiAll } from '@/lib/strapiPaged'
 
 export const maxDuration = 60
 
@@ -280,12 +281,15 @@ export async function GET(request: NextRequest) {
   /* Η ΛΙΣΤΑ: χωρίς Html και χωρίς Blocks — είναι δεκάδες KB το καθένα και
      κανείς δεν τα διαβάζει σε λίστα. */
   const fields = t.listFields.map((f, i) => `fields[${i}]=${encodeURIComponent(f)}`).join('&')
-  const r = await strapi(`/${t.path}?${fields}&sort=${t.sort}&pagination[limit]=200&status=draft`)
-  if (!r.ok) return NextResponse.json({ error: 'Αποτυχία ανάγνωσης' }, { status: r.status })
+  /* ΣΕΛΙΔΟΠΟΙΗΜΕΝΑ, ΟΧΙ `limit=200`.
+     9/12/2026, μετρημένο: τα ανοιχτά καλέσματα είναι 117 — ο κατάλογος
+     έδειχνε 100 και δεκαεπτά ήταν ΑΟΡΑΤΑ, χωρίς κανένα σημάδι. */
+  const r = await strapiAll<any>(`/${t.path}?${fields}&sort=${t.sort}&status=draft`)
+  if (!r.ok) return NextResponse.json({ error: 'Αποτυχία ανάγνωσης' }, { status: r.status || 502 })
 
   return NextResponse.json({
     meta: composerMeta(),
-    items: (r.json?.data || []).map((x: any) => ({ ...x, hasBlocks: undefined })),
+    items: r.data.map((x: any) => ({ ...x, hasBlocks: undefined })),
     relations: await relationOptions(t),
   })
 }

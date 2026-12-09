@@ -158,7 +158,10 @@ scripts/
 **Strapi v5 Data Structure**
 - Strapi v5 removed the `attributes` wrapper - data is now directly on the object
 - Media fields require explicit population: `?populate=Visuals` or `?populate=*`
-- Pagination defaults to 25 items - use `pagination[limit]=1000` for full datasets
+- Pagination defaults to 25 items, and **Strapi silently caps every page at 100** —
+  `pagination[limit]=1000` returns 100 with no error. For a full dataset use
+  `strapiAll()` from `lib/strapiPaged.ts` (server) or loop `pagination[page]` until
+  `meta.pagination.pageCount` (client)
 - All Strapi API calls are centralized in `lib/strapi.ts`
 
 **Authentication Flow**
@@ -290,7 +293,10 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 **Performance:**
 - Use Next.js Image component for all images
 - Lazy load components below the fold when practical
-- Set Strapi pagination limits appropriately (`pagination[limit]=1000` for full datasets)
+- Never write `pagination[limit]=1000`: Strapi caps at 100 and says nothing. Use
+  `strapiAll()` (`lib/strapiPaged.ts`) for anything that can exceed 100. A bare
+  limit is only for a deliberately small slice — a top-12 list, a 1-row existence
+  check — and the comment must say which
 - Minimize client-side JavaScript by preferring Server Components
 
 **Internationalization:**
@@ -329,6 +335,21 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 6. **Rate Limiting**: Auth endpoints use in-memory rate limiter (resets on server restart)
 7. **Strapi New Collection Types**: When adding a new collection type to `StrapiDBforCforC/`, you must ALSO register it in `types/generated/contentTypes.d.ts` — add the interface definition AND add the entry to the `ContentType` map at the bottom of the file. Without this, the controller/router/service files will fail with TS2345 ("not assignable to parameter of type 'ContentType'")
 8. **Strapi Cloud Manual Setup**: After pushing new collection types or schema changes to the Strapi repo, always provide the user with a checklist of manual steps needed in the Strapi Cloud dashboard. This includes: creating the collection type if it doesn't auto-deploy, setting API permissions (Settings → Users & Permissions → Roles → Public → enable find/findOne for the new collection), and configuring any relation fields. Code changes alone are not enough — the cloud DB needs manual configuration too.
+9. **Το όριο που ζήτησες δεν είναι το όριο που πήρες — και η συλλογή ΜΕΓΑΛΩΝΕΙ.**
+   Πριν γράψεις ερώτημα που διαβάζει «όλα» τα Χ, απάντησε δύο πράγματα: (α) πόσα Χ
+   υπάρχουν ΣΗΜΕΡΑ — μέτρησέ τα με `pagination[pageSize]=1` και διάβασε το
+   `meta.pagination.total`, μην τα υποθέσεις — και (β) τι γίνεται στο 101ο. Αν η
+   απάντηση στο (β) είναι «δεν ξέρω», το ερώτημα είναι λάθος.
+   Το Strapi κόβει στα 100 ΣΙΩΠΗΛΑ: κανένα σφάλμα, κανένα μήνυμα. Η αποτυχία
+   γράφεται ΙΔΙΑ με το κανονικό αποτέλεσμα — «δεν βρέθηκε» αντί «δεν κοίταξα».
+   Ερώτημα που φιλτράρει σε φυσικά μικρό υποσύνολο (ένας μήνας, μία αίτηση, ένα
+   email) είναι ασφαλές· γράψε στο σχόλιο ΓΙΑΤΙ είναι.
+   Μετρημένο 8/12/2026, τρία σημεία έπασχαν μαζί: η αναζήτηση μέλους του OC και ο
+   κατάλογος των ομάδων εργασίας ζητούσαν `limit=1000` και έβλεπαν 100 από 120
+   μέλη — είκοσι μέλη ΑΟΡΑΤΑ· η επικόλληση τράπεζας ζητούσε `pageSize=100` για
+   τον έλεγχο διπλότυπων με 93 αποδείξεις, άρα στην 101η θα πρότεινε ΔΕΥΤΕΡΗ
+   απόδειξη για κατάθεση που είχε ήδη τη δική της. Και οι τρεις γραμμές
+   γράφτηκαν ακολουθώντας οδηγία ΜΕΣΑ σε αυτό το αρχείο.
 
 @/Users/yoryosstyl/soul/projects/cforc-website.md
 
