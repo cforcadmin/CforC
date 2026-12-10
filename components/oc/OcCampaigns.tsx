@@ -88,8 +88,10 @@ type Meta = {
   newsletterFooters?: Array<{ id: string; label: string; hint: string }>
   newsletterFooterDefaults?: NewsletterFooter
   footerLooks?: Array<{ id: string; label: string; hint: string }>
+  /** Ελληνικά ή English — ΜΟΝΟ για την υπογραφή, ποτέ για το σώμα */
+  footerLangs?: Array<{ id: string; label: string; hint: string }>
   headerStyles?: Array<{ id: string; label: string; hint: string }>
-  signer?: { name: string; role: string; email: string }
+  signer?: { name: string; role: string; email: string; nameEn?: string; roleEn?: string }
 }
 
 export const CARD = 'bg-white dark:bg-gray-800 rounded-3xl shadow-sm p-6 sm:p-8 border border-gray-200 dark:border-gray-600'
@@ -174,6 +176,11 @@ export default function OcCampaigns({ desk }: { desk: string }) {
   const [footerStyle, setFooterStyle] = useState('signature')
   const [footerLook, setFooterLook] = useState('plain')
   const [footerLogo, setFooterLogo] = useState(false)
+  /**
+   * Η γλώσσα της υπογραφής. Προεπιλογή τα ελληνικά — κάθε γράμμα που
+   * γράφτηκε ως σήμερα μένει ακριβώς όπως ήταν.
+   */
+  const [footerLang, setFooterLang] = useState('el')
   /**
    * Το υποσέλιδο του τεύχους — λογότυπο, κοινωνικά δίκτυα, δικαιώματα,
    * σημείωμα GDPR, απεγγραφή. Αντικαθιστά ΟΛΗ την υπογραφή στα newsletter:
@@ -381,12 +388,12 @@ export default function OcCampaigns({ desk }: { desk: string }) {
       if (!blocks.length && !subject) { setPreview(''); return }
       const res = await fetch('/api/oc/campaigns', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'preview', kind, subject, blocks, footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer }),
+        body: JSON.stringify({ action: 'preview', kind, subject, blocks, footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer }),
       })
       if (res.ok && alive) setPreview((await res.json()).html)
     }, 400)
     return () => { alive = false; clearTimeout(t) }
-  }, [kind, subject, blocks, footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer])
+  }, [kind, subject, blocks, footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer])
 
   /** Κάθε CC μετράει ξανά σε ΚΑΘΕ μήνυμα — γι' αυτό πολλαπλασιάζεται */
   const emailCost = resolved.count * (1 + cc.length)
@@ -424,7 +431,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
     try {
       const res = await fetch('/api/oc/campaigns', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, desk, kind, audiences, id: opts.asNew ? undefined : (editingId || undefined), subject: outSubject, blocks, selection, cc, footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer, scheduleAtIso }),
+        body: JSON.stringify({ action, desk, kind, audiences, id: opts.asNew ? undefined : (editingId || undefined), subject: outSubject, blocks, selection, cc, footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer, scheduleAtIso }),
       })
       const d = await res.json()
       if (!res.ok) throw new Error(d?.error || 'Αποτυχία')
@@ -469,7 +476,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
         body: JSON.stringify({
           action: 'newsletter-send', desk, id: editingId || undefined,
           subject, blocks, audiences, scheduleAt: scheduleAt || undefined,
-          footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer, scheduleAtIso,
+          footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer, scheduleAtIso,
         }),
       })
       const d = await res.json()
@@ -526,7 +533,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'preview', kind, subject, blocks, annotate: false,
-          footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer,
+          footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer,
         }),
       })
       const d = await res.json()
@@ -558,7 +565,7 @@ export default function OcCampaigns({ desk }: { desk: string }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: final ? 'newsletter-final-test' : 'newsletter-test',
-          desk, subject, blocks, footerStyle, footerLook, footerLogo, headerStyle, headerLogo, footer, scheduleAtIso,
+          desk, subject, blocks, footerStyle, footerLook, footerLogo, footerLang, headerStyle, headerLogo, footer, scheduleAtIso,
         }),
       })
       const d = await res.json()
@@ -668,14 +675,14 @@ export default function OcCampaigns({ desk }: { desk: string }) {
    */
   interface Bench {
     subject: string; blocks: Block[]; selection: Selection; cc: string[]
-    footerStyle: string; footerLook: string; footerLogo: boolean
+    footerStyle: string; footerLook: string; footerLogo: boolean; footerLang?: string
     headerStyle: string; headerLogo: boolean; footer: NewsletterFooter | null
     audiences: string[]; editingId: string | null; editingSubject: string; scheduleAt: string
   }
   const bench = useRef<Partial<Record<'message' | 'newsletter', Bench>>>({})
 
   const snapshot = (): Bench => ({
-    subject, blocks, selection, cc, footerStyle, footerLook, footerLogo,
+    subject, blocks, selection, cc, footerStyle, footerLook, footerLogo, footerLang,
     headerStyle, headerLogo, footer, audiences, editingId, editingSubject, scheduleAt,
   })
   const restore = (b: Bench | undefined) => {
@@ -686,6 +693,8 @@ export default function OcCampaigns({ desk }: { desk: string }) {
     setFooterStyle(b?.footerStyle ?? 'signature')
     setFooterLook(b?.footerLook ?? 'plain')
     setFooterLogo(b?.footerLogo ?? false)
+    // Προσχέδιο γραμμένο πριν υπάρξει η επιλογή: ελληνικά, όπως ήταν
+    setFooterLang(b?.footerLang ?? 'el')
     setHeaderStyle(b?.headerStyle ?? 'coral')
     setHeaderLogo(b?.headerLogo ?? false)
     setFooter(b?.footer ?? null)
@@ -734,6 +743,9 @@ export default function OcCampaigns({ desk }: { desk: string }) {
       setKind(opened)
       setAudiences(Array.isArray(c.Groups) ? c.Groups : [])
       setFooterStyle(c.FooterStyle || 'signature'); setFooterLook(c.FooterLook || 'plain')
+      // Καμπάνια γραμμένη πριν υπάρξει η επιλογή — ή πριν βγει το πεδίο στο
+      // Strapi: ελληνικά, δηλαδή ό,τι έβλεπε ο συντάκτης όταν την έγραψε
+      setFooterLang(c.FooterLang === 'en' ? 'en' : 'el')
       setFooterLogo(!!c.FooterLogo); setHeaderStyle(c.HeaderStyle || 'coral'); setHeaderLogo(!!c.HeaderLogo)
       // Παλιό προσχέδιο χωρίς αποθηκευμένο υποσέλιδο: πέφτει στα προεπιλεγμένα
       setFooter(c.Footer && typeof c.Footer === 'object' ? (c.Footer as NewsletterFooter) : null)
@@ -985,9 +997,34 @@ export default function OcCampaigns({ desk }: { desk: string }) {
                         className="accent-coral w-4 h-4" />
                       <span>Με λογότυπο δεξιά από την υπογραφή</span>
                     </label>
+
+                    {/* Η ΓΛΩΣΣΑ ΤΗΣ ΥΠΟΓΡΑΦΗΣ — όχι του μηνύματος.
+                        Δεν εμφανίζεται στη μαζική αποστολή: αυτό το πάνελ ζει
+                        ΗΔΗ μέσα στο `kind !== 'newsletter'`, που έχει δικό του
+                        υποσέλιδο με τη γραμμή απεγγραφής. */}
+                    {meta.footerLangs && (
+                      <div className="grid gap-1.5 pt-2">
+                        <span className="text-sm font-semibold">Γλώσσα υπογραφής</span>
+                        <div className="flex flex-wrap gap-2">
+                          {meta.footerLangs.map(l => (
+                            <button key={l.id} type="button" title={l.hint} onClick={() => setFooterLang(l.id)}
+                              className={`${CHIP} ${footerLang === l.id ? 'border-coral bg-coral/10' : 'border-gray-300 dark:border-gray-600'}`}>
+                              {l.label}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="text-xs text-gray-600 dark:text-gray-400">
+                          Αλλάζει ΜΟΝΟ τον χαιρετισμό, τον ρόλο, το όνομα και τη γραμμή του
+                          δικτύου. Το κείμενο που γράφεις μένει όπως το έγραψες.
+                        </span>
+                      </div>
+                    )}
+
                     {meta.signer && (
                       <span className="text-xs text-gray-600 dark:text-gray-400">
-                        Υπογράφει: <strong>{meta.signer.name}</strong> · {meta.signer.role} ·{' '}
+                        Υπογράφει:{' '}
+                        <strong>{footerLang === 'en' ? (meta.signer.nameEn || meta.signer.name) : meta.signer.name}</strong>
+                        {' '}· {footerLang === 'en' ? (meta.signer.roleEn || meta.signer.role) : meta.signer.role} ·{' '}
                         <span translate="no">{meta.signer.email}</span>
                       </span>
                     )}

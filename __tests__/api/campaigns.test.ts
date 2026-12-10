@@ -19,6 +19,13 @@ jest.mock('@/lib/ocRoles', () => ({
     admin: 'Admin', it: 'IT', financer: 'Ταμίας', comms: 'Επικοινωνία',
     community: 'Κοινότητα', coordinator: 'Συντονισμός', outreach: 'Outreach', media: 'Media',
   },
+  // Το αγγλικό αδέλφι: χωρίς αυτό το `signerFor` έσκαγε με
+  // «Cannot read properties of undefined» — ένα mock που δεν ακολουθεί το
+  // αληθινό module δεν δοκιμάζει τον κώδικα, τον ρίχνει.
+  SEAT_LABELS_EN: {
+    admin: 'Admin', it: 'IT', financer: 'Financer', comms: 'Communication',
+    community: 'Community', coordinator: 'Coordination', outreach: 'Outreach', media: 'Media',
+  },
   SEAT_MAILBOX: {
     admin: 'hello@cultureforchange.net', it: 'it@cultureforchange.net',
     financer: 'finance@cultureforchange.net', comms: 'communication@cultureforchange.net',

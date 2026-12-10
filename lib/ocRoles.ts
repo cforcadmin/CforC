@@ -40,6 +40,32 @@ export const SEAT_LABELS: Record<OcSeat, string> = {
 }
 
 /**
+ * ΟΙ ΙΔΙΕΣ ΕΔΡΕΣ ΣΤΑ ΑΓΓΛΙΚΑ — για την αγγλική υπογραφή των email του OC.
+ *
+ * Τέσσερις αλλάζουν, τέσσερις όχι: Admin, IT, Outreach και Media γράφονται
+ * ήδη λατινικά στα ελληνικά και μένουν ΑΚΡΙΒΩΣ ίδιες, ώστε ο ίδιος άνθρωπος
+ * να μην εμφανίζεται με δύο τίτλους σε δύο γράμματα.
+ *
+ * «Financer», ΟΧΙ «Treasurer»: επιλογή του Γιώργου στις 10/12/2026 — είναι ο
+ * τίτλος που χρησιμοποιεί το ίδιο το δίκτυο, και ταιριάζει με το κλειδί
+ * `financer` της έδρας.
+ *
+ * ΜΕΝΕΙ ΔΙΠΛΑ ΣΤΟ SEAT_LABELS, ΕΠΙΤΗΔΕΣ. Μια νέα έδρα που θα μπει μόνο στον
+ * έναν πίνακα θα σπάσει τον τύπο `Record<OcSeat, string>` την ώρα της
+ * μεταγλώττισης — όχι σιωπηλά, μπροστά σε παραλήπτη.
+ */
+export const SEAT_LABELS_EN: Record<OcSeat, string> = {
+  coordinator: 'Coordination',
+  admin: 'Admin',
+  comms: 'Communication',
+  it: 'IT',
+  community: 'Community',
+  financer: 'Financer',
+  outreach: 'Outreach',
+  media: 'Media',
+}
+
+/**
  * Ποιοι ψηφίζουν στις αιτήσεις εγγραφής — και με τι βάρος.
  *
  * Το ΔΣ είναι ΠΕΝΤΕ θέσεις. Το Admin ΔΕΝ είναι μέλος του ΔΣ:

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth'
-import { resolveOcAccess, getSeatHolder, SEAT_LABELS, SEAT_MAILBOX, type OcSeat } from '@/lib/ocRoles'
+import { resolveOcAccess, getSeatHolder, SEAT_LABELS, SEAT_LABELS_EN, SEAT_MAILBOX, type OcSeat } from '@/lib/ocRoles'
 import { effectiveSeat, resolveSeatContext, attributionFor, OC_SEAT_MODE_COOKIE, type SeatContext } from '@/lib/ocSeatMode'
-import { campaignEmailHtml, presetsForDesk, NEWSLETTER_PRESETS, TOC_DEFAULT_TITLE, visibleBlocks, BLOCK_LABELS, BLOCK_VARIANTS, MERGE_FIELDS, FOOTER_STYLES, FOOTER_LOOKS, HEADER_STYLES, NEWSLETTER_FOOTERS, NEWSLETTER_FOOTER_DEFAULTS, normaliseNewsletterFooter, applyMergeFields, type Block, type FooterStyle, type FooterLook, type HeaderStyle, type CampaignSigner } from '@/lib/campaignBlocks'
+import { campaignEmailHtml, presetsForDesk, NEWSLETTER_PRESETS, TOC_DEFAULT_TITLE, visibleBlocks, BLOCK_LABELS, BLOCK_VARIANTS, MERGE_FIELDS, FOOTER_STYLES, FOOTER_LOOKS, FOOTER_LANGS, asFooterLang, HEADER_STYLES, NEWSLETTER_FOOTERS, NEWSLETTER_FOOTER_DEFAULTS, normaliseNewsletterFooter, applyMergeFields, type Block, type FooterStyle, type FooterLook, type HeaderStyle, type CampaignSigner } from '@/lib/campaignBlocks'
 import { drainCampaigns } from '@/lib/campaignDrain'
 import {
   resolveRecipients, toQueue, validateCampaign, daysNeeded, recipientSummary,
@@ -269,6 +269,17 @@ async function signerFor(seat: OcSeat): Promise<CampaignSigner> {
     name: holder?.name || holder?.engName || 'Culture for Change',
     role: SEAT_LABELS[seat] || '',
     email: SEAT_MAILBOX[seat] || 'hello@cultureforchange.net',
+    /**
+     * Η ΑΓΓΛΙΚΗ ΕΚΔΟΧΗ ΤΟΥ ΙΔΙΟΥ ΑΝΘΡΩΠΟΥ, μαζί με την ελληνική.
+     *
+     * Το λατινικό όνομα υπάρχει ΗΔΗ στη βάση (`EngName` του μέλους) και
+     * μέχρι σήμερα το διάβαζε μόνο η εφεδρεία του `name`. Τώρα ταξιδεύει
+     * δίπλα του, ώστε η αγγλική υπογραφή να μη δείχνει «Γιώργος Στυλ».
+     * Όποιος δεν έχει EngName πέφτει πίσω στο ελληνικό — η υπογραφή δεν
+     * μένει ποτέ ανώνυμη.
+     */
+    nameEn: holder?.engName || undefined,
+    roleEn: SEAT_LABELS_EN[seat] || '',
   }
 }
 
@@ -540,6 +551,7 @@ export async function GET(request: NextRequest) {
       newsletterFooterDefaults: NEWSLETTER_FOOTER_DEFAULTS,
       footerStyles: FOOTER_STYLES,
       footerLooks: FOOTER_LOOKS,
+      footerLangs: FOOTER_LANGS,
       headerStyles: HEADER_STYLES,
       signer: await signerFor(auth.activeSeat),
       dailyBudget: DAILY_EMAIL_BUDGET,
@@ -585,6 +597,7 @@ export async function POST(request: NextRequest) {
         footerStyle: (body?.footerStyle || 'signature') as FooterStyle,
         footerLook: (body?.footerLook || 'plain') as FooterLook,
         footerLogo: !!body?.footerLogo,
+        footerLang: asFooterLang(body?.footerLang),
         newsletterFooter: nlFooter(body),
         headerStyle: (body?.headerStyle || 'coral') as HeaderStyle,
         headerLogo: !!body?.headerLogo,
@@ -640,6 +653,7 @@ export async function POST(request: NextRequest) {
         FooterStyle: String(body?.footerStyle || 'signature'),
         FooterLook: String(body?.footerLook || 'plain'),
         FooterLogo: !!body?.footerLogo,
+        FooterLang: asFooterLang(body?.footerLang),
         Footer: nlFooter(body),
         HeaderStyle: String(body?.headerStyle || 'coral'),
         HeaderLogo: !!body?.headerLogo,
@@ -673,6 +687,7 @@ export async function POST(request: NextRequest) {
        * κεφαλίδα και το υποσέλιδο που διάλεξε ο συντάκτης.
        */
       const DROP_ORDER: Array<keyof typeof payload | string> = [
+        'FooterLang',                                       // γλώσσα υπογραφής (10/12/2026)
         'Footer',                                           // υποσέλιδο newsletter
         'Kind', 'Groups',                                   // newsletter
         'Selection',                                        // κοινά προσχέδια
@@ -785,6 +800,7 @@ export async function POST(request: NextRequest) {
         FooterStyle: row.FooterStyle ?? null,
         FooterLook: row.FooterLook ?? null,
         FooterLogo: row.FooterLogo ?? null,
+        FooterLang: row.FooterLang ?? null,
         HeaderStyle: row.HeaderStyle ?? null,
         HeaderLogo: row.HeaderLogo ?? null,
         Footer: row.Footer ?? null,

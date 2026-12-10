@@ -1,5 +1,5 @@
 import { sendOcEmailResult } from '@/lib/ocEmails'
-import { campaignEmailHtml, applyMergeFields, type Block, type FooterStyle, type FooterLook, type HeaderStyle, type CampaignSigner } from '@/lib/campaignBlocks'
+import { campaignEmailHtml, applyMergeFields, asFooterLang, type Block, type FooterStyle, type FooterLook, type HeaderStyle, type CampaignSigner } from '@/lib/campaignBlocks'
 import { DAILY_EMAIL_BUDGET, firstNameOf, type QueuedRecipient } from '@/lib/campaignRecipients'
 
 /**
@@ -44,6 +44,8 @@ interface CampaignRow {
   FailedCount?: number
   TotalCount?: number
   FooterStyle?: FooterStyle
+  /** Η γλώσσα της υπογραφής, όπως αποθηκεύτηκε· κενό = ελληνικά */
+  FooterLang?: string | null
   FooterLook?: FooterLook
   FooterLogo?: boolean
   HeaderStyle?: HeaderStyle
@@ -226,6 +228,7 @@ export async function drainCampaigns(opts: {
         blocks: Array.isArray(c.Blocks) ? c.Blocks : [],
         signer,
         footerStyle: c.FooterStyle, footerLook: c.FooterLook, footerLogo: !!c.FooterLogo,
+        footerLang: asFooterLang(c.FooterLang),
         headerStyle: c.HeaderStyle, headerLogo: !!c.HeaderLogo,
         // Αποθηκευμένο υποσέλιδο newsletter, αν υπάρχει: η στράγγιση έστελνε
         // πάντα υπογραφή, ακόμη κι όταν το τεύχος είχε δικό του (12/10/2026)

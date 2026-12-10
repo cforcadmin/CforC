@@ -1593,6 +1593,24 @@ export interface CampaignSigner {
   name: string
   role: string
   email: string
+  /**
+   * Ο ΙΔΙΟΣ ΑΝΘΡΩΠΟΣ ΣΤΑ ΑΓΓΛΙΚΑ — όχι μετάφραση τη στιγμή της απόδοσης.
+   *
+   * Το όνομα με λατινικούς χαρακτήρες υπάρχει ΗΔΗ στη βάση (`EngName` του
+   * μέλους) και ο ρόλος βγαίνει από το `SEAT_LABELS_EN`. Ταξιδεύουν ΜΑΖΙ με
+   * τον υπογράφοντα, αποθηκεύονται μαζί του στο `Signer`, και η υπογραφή
+   * απλώς διαλέγει ποια στήλη θα δείξει.
+   *
+   * Η εναλλακτική — να ψάχνει η υπογραφή «Ταμίας» και να το γυρίζει σε
+   * «Financer» με πίνακα αντιστοίχισης — σπάει σιωπηλά μόλις αλλάξει μία
+   * ελληνική ετικέτα, και δίνει αγγλικό γράμμα με ελληνικό ρόλο: σφάλμα που
+   * φαίνεται μόνο στον παραλήπτη.
+   *
+   * Προαιρετικά: τα παλιά προσχέδια έχουν αποθηκευμένο `Signer` χωρίς αυτά.
+   * Τότε πέφτουμε πίσω στα ελληνικά — μισό γράμμα, ποτέ κενό.
+   */
+  nameEn?: string
+  roleEn?: string
 }
 
 /**
@@ -1643,8 +1661,9 @@ const IT_PHONE = { dial: '+306906601429', shown: '+30 690 660 1429' } as const
  */
 function footerHtml(
   style: FooterStyle, look: FooterLook, signer: CampaignSigner, year: number, withLogo: boolean,
+  lang: FooterLang = 'el',
 ): string {
-  return footerCore(style, look, signer, year, withLogo)
+  return footerCore(style, look, signer, year, withLogo, lang)
 }
 
 export const FOOTER_STYLES = [
@@ -1653,6 +1672,46 @@ export const FOOTER_STYLES = [
   { id: 'organisation', label: 'Ως δίκτυο', hint: 'Χωρίς πρόσωπο — υπογράφει το CforC' },
   { id: 'detailed', label: 'Αναλυτική', hint: 'Υπογραφή, θυρίδα και σύνδεσμος στην πλατφόρμα' },
 ] as const
+
+/**
+ * Η ΓΛΩΣΣΑ ΤΗΣ ΥΠΟΓΡΑΦΗΣ — τρίτος ανεξάρτητος άξονας, όχι νέα «εμφάνιση».
+ *
+ * Αφορά ΜΟΝΟ την υπογραφή: τον χαιρετισμό, τον ρόλο, το όνομα και τη γραμμή
+ * του δικτύου. Το σώμα του μηνύματος το γράφει ο άνθρωπος — δεν μεταφράζεται
+ * από εδώ, και καμία επιλογή σε αυτή την οθόνη δεν αγγίζει ό,τι έγραψε.
+ *
+ * ΔΕΝ εμφανίζεται στη μαζική αποστολή: το newsletter έχει δικό του υποσέλιδο
+ * (`newsletterFooterHtml`) με τη γραμμή απεγγραφής, και φεύγει σε λίστες
+ * ελληνόφωνων μελών. (Απόφαση 10/12/2026.)
+ */
+export const FOOTER_LANGS = [
+  { id: 'el', label: 'Ελληνικά', hint: '«Φιλικά,» — η προεπιλογή' },
+  { id: 'en', label: 'English', hint: '«With best regards,», αγγλικός ρόλος και λατινικό όνομα' },
+] as const
+
+export type FooterLang = (typeof FOOTER_LANGS)[number]['id']
+
+/** Φράγμα για ό,τι έρχεται από το δίκτυο ή από παλιό προσχέδιο */
+export function asFooterLang(v: unknown): FooterLang {
+  return v === 'en' ? 'en' : 'el'
+}
+
+/**
+ * Οι ΤΕΣΣΕΡΙΣ φράσεις της υπογραφής που αλλάζουν γλώσσα.
+ *
+ * Η ρήτρα εμπιστευτικότητας ΔΕΝ είναι εδώ: είναι ήδη αγγλική σε κάθε γράμμα
+ * (lib/emailDisclaimer.ts), σε όλες τις γλώσσες και για όλες τις έδρες.
+ */
+const FOOTER_WORDS: Record<FooterLang, { greeting: string; org: (year: number) => string }> = {
+  el: {
+    greeting: 'Φιλικά,',
+    org: y => `Culture for Change — Δίκτυο Επαγγελματιών Πολιτισμού · ${y}`,
+  },
+  en: {
+    greeting: 'With best regards,',
+    org: y => `Culture for Change — Network of Cultural Professionals · ${y}`,
+  },
+}
 
 export const FOOTER_LOOKS = [
   { id: 'plain', label: 'Λευκό', hint: 'Λεπτή γραμμή πάνω από την υπογραφή' },
@@ -1672,11 +1731,16 @@ const HAIRLINE = BRAND.rule
 
 function footerCore(
   style: FooterStyle, look: FooterLook, signer: CampaignSigner, year: number, withLogo: boolean,
+  lang: FooterLang = 'el',
 ): string {
-  const name = escapeHtml(signer.name)
-  const role = escapeHtml(signer.role)
+  const words = FOOTER_WORDS[lang] || FOOTER_WORDS.el
+  // `||`, ΟΧΙ `??`: το κενό string ενός μέλους χωρίς EngName πρέπει να πέφτει
+  // πίσω στο ελληνικό όνομα — το `??` θα κρατούσε το κενό και η υπογραφή θα
+  // έβγαινε ΑΝΩΝΥΜΗ, με τον ρόλο να κρέμεται από το πουθενά.
+  const name = escapeHtml(lang === 'en' ? (signer.nameEn || signer.name) : signer.name)
+  const role = escapeHtml(lang === 'en' ? (signer.roleEn || signer.role) : signer.role)
   const mail = escapeHtml(signer.email)
-  const org = escapeHtml(`Culture for Change — Δίκτυο Επαγγελματιών Πολιτισμού · ${year}`)
+  const org = escapeHtml(words.org(year))
 
   // Η ΕΜΦΑΝΙΣΗ: χρώματα, και αν η ζώνη είναι ένθετη ή από άκρη σε άκρη
   const skins: Record<string, {
@@ -1743,12 +1807,14 @@ function footerCore(
           </td>
         </tr>` : inner
 
-  // Το «Φιλικά,» δεν ταιριάζει σε υπογραφή χωρίς πρόσωπο, και μπαίνει ΕΞΩ από
-  // τη χρωματιστή ζώνη: μέσα της διαβάζεται σαν τίτλος, όχι σαν κλείσιμο.
+  // Ο χαιρετισμός δεν ταιριάζει σε υπογραφή χωρίς πρόσωπο («Ως δίκτυο»), και
+  // μπαίνει ΕΞΩ από τη χρωματιστή ζώνη: μέσα της διαβάζεται σαν τίτλος, όχι
+  // σαν κλείσιμο. Η γλώσσα του βγαίνει από το FOOTER_WORDS — «Φιλικά,» ή
+  // «With best regards,».
   const greeting = style === 'organisation' ? '' : `
   <tr>
     <td class="px" style="padding:32px 48px 0 48px;font-family:${FONT};font-size:16px;line-height:26px;color:${BRAND.ink};mso-line-height-rule:exactly;">
-      <p style="margin:0;">Φιλικά,</p>
+      <p style="margin:0;">${words.greeting}</p>
     </td>
   </tr>`
 
@@ -2135,6 +2201,8 @@ export function renderDocumentHtml(opts: {
   footerStyle?: FooterStyle
   footerLook?: FooterLook
   footerLogo?: boolean
+  /** Η γλώσσα της υπογραφής· το σώμα μένει όπως γράφτηκε */
+  footerLang?: FooterLang
   signer?: CampaignSigner
 }): string {
   const signer = opts.signer || {
@@ -2159,6 +2227,7 @@ export function renderDocumentHtml(opts: {
       signer,
       new Date().getFullYear(),
       opts.footerLogo !== false,
+      opts.footerLang || 'el',
     ),
   ].join('\n')
 
@@ -2212,6 +2281,13 @@ export function campaignEmailHtml(opts: {
   footerStyle?: FooterStyle
   footerLook?: FooterLook
   footerLogo?: boolean
+  /**
+   * Η γλώσσα της ΥΠΟΓΡΑΦΗΣ — όχι του μηνύματος.
+   *
+   * Προεπιλογή `el`: κάθε υπάρχον γράμμα, κάθε αποθηκευμένο προσχέδιο και
+   * κάθε κλήση που δεν τη δίνει μένει ΑΚΡΙΒΩΣ όπως ήταν.
+   */
+  footerLang?: FooterLang
   headerStyle?: HeaderStyle
   headerLogo?: boolean
   /** Προεπισκόπηση: σημαδεύει τα μπλοκ ώστε το κλικ να βρίσκει ποιο πατήθηκε */
@@ -2247,7 +2323,7 @@ export function campaignEmailHtml(opts: {
    */
   newsletterFooter?: Partial<NewsletterFooter> | null
 }): { subject: string; html: string; text: string } {
-  const { subject, blocks, preheader, footerStyle = 'signature', footerLook = 'plain', footerLogo = false, headerStyle = 'coral', headerLogo = false, unsubscribe = false, annotate = false } = opts
+  const { subject, blocks, preheader, footerStyle = 'signature', footerLook = 'plain', footerLogo = false, footerLang = 'el', headerStyle = 'coral', headerLogo = false, unsubscribe = false, annotate = false } = opts
   const signer: CampaignSigner = opts.signer || {
     name: 'Culture for Change', role: 'Admin', email: 'hello@cultureforchange.net',
   }
@@ -2294,7 +2370,7 @@ ${renderCampaignBody(blocks, annotate)}
 
 ${opts.newsletterFooter
   ? newsletterFooterHtml(normaliseNewsletterFooter(opts.newsletterFooter), !opts.omitUnsubscribe)
-  : footerHtml(footerStyle, footerLook, signer, year, footerLogo) + (unsubscribe ? unsubscribeRow() : '')}
+  : footerHtml(footerStyle, footerLook, signer, year, footerLogo, footerLang) + (unsubscribe ? unsubscribeRow() : '')}
 </table>
 </td></tr>
 </table>
