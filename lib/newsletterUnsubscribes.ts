@@ -102,8 +102,8 @@ export function farewellEmail(firstName?: string | null): { subject: string; htm
   const name = String(firstName || '').trim()
   const greeting = name ? `Γεια σου ${name},` : 'Γεια σου,'
   return campaignEmailHtml({
-    subject: 'Η απεγγραφή σου ολοκληρώθηκε',
-    preheader: 'Σε διαγράψαμε από τη λίστα. Αν άλλαξες γνώμη, η πόρτα είναι ανοιχτή.',
+    subject: 'Η απεγγραφή σου από το newsletter ολοκληρώθηκε',
+    preheader: 'Σε αφαιρέσαμε από τη λίστα του newsletter. Αν άλλαξες γνώμη, η πόρτα είναι ανοιχτή.',
     headerStyle: 'coral',
     headerLogo: true,
     footerStyle: 'organisation',
