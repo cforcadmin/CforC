@@ -54,3 +54,6 @@ playwright/.auth/
 
 # Τοπικά πειράματα σχεδιασμού — δεν ανήκουν στο repo
 Word animation loop design/
+
+# Ο καμβάς του extract-taste — παράγεται, δεν συντηρείται· και το source.png είναι ξένο υλικό
+taste/
