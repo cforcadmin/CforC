@@ -127,12 +127,21 @@ export async function GET(
      *
      * ΟΧΙ στα member-only: εκείνα περνούν από έλεγχο συνεδρίας και μια
      * κοινή απάντηση στο CDN θα τα έδινε σε ΟΛΟΥΣ.
+     *
+     * ΤΟ `max-age=0, must-revalidate` ΔΕΝ ΕΙΝΑΙ ΠΕΡΙΤΤΟ — μην το αφαιρέσεις.
+     * Το CDN της Vercel καταναλώνει τα `s-maxage` και `stale-while-revalidate`
+     * και στέλνει προς τα κάτω σκέτο `Cache-Control: public`. Χωρίς ρητή
+     * διάρκεια, και χωρίς ETag να ρωτήσει, ο browser εφαρμόζει ΕΥΡΕΤΙΚΗ
+     * αποθήκευση: κρατά την απάντηση όσο θέλει. Μετρημένο 22/12/2026 —
+     * ενημερωμένο προφίλ μέλους δεν φαινόταν στο κανονικό παράθυρο ενώ
+     * φαινόταν στο ιδιωτικό. Οι κλήσεις προς το Strapi ΔΕΝ αυξάνονται:
+     * η μνήμη 5 λεπτών του CDN μένει ακριβώς όπως ήταν.
      */
     const res = NextResponse.json(data, { status: response.status })
     res.headers.set(
       'Cache-Control',
       response.ok && !MEMBER_ONLY_COLLECTIONS.has(collection)
-        ? 'public, s-maxage=300, stale-while-revalidate=1800'
+        ? 'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=1800'
         : 'private, no-store',
     )
     return res
