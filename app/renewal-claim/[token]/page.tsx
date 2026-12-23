@@ -85,7 +85,7 @@ export default async function RenewalClaimPage({ params }: Props) {
                 Το έχουμε σημειώσει{firstName ? `, ${firstName}` : ''}!
               </h1>
               <p className="text-gray-600 dark:text-gray-300">
-                Η δήλωση πληρωμής σου έχει ήδη καταχωρηθεί. Μόλις η ομάδα οικονομικών
+                Η δήλωση πληρωμής σου έχει ήδη καταχωρηθεί. Μόλις ο/η ταμίας
                 την επιβεβαιώσει, θα λάβεις την απόδειξή σου με email.
               </p>
             </>

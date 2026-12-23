@@ -59,7 +59,7 @@ export default function RenewalClaimConfirm({ token, firstName }: { token: strin
           Ευχαριστούμε{firstName ? `, ${firstName}` : ''}! 🎉
         </h1>
         <p className="text-gray-600 dark:text-gray-300">
-          Η δήλωση πληρωμής σου καταχωρήθηκε μαζί με το αποδεικτικό, και η ομάδα οικονομικών
+          Η δήλωση πληρωμής σου καταχωρήθηκε μαζί με το αποδεικτικό, και ο/η ταμίας
           ειδοποιήθηκε. Μόλις η κατάθεση φανεί στον λογαριασμό θα λάβεις την απόδειξή σου με email.
         </p>
       </>
@@ -73,7 +73,7 @@ export default function RenewalClaimConfirm({ token, firstName }: { token: strin
       </h1>
       <p className="text-gray-600 dark:text-gray-300 mb-6">
         {firstName ? `${firstName}, ανέβασε` : 'Ανέβασε'} το αποδεικτικό της κατάθεσης και πάτησε
-        το κουμπί — έτσι η ομάδα οικονομικών μπορεί να αντιπαραβάλει την πληρωμή σου με την
+        το κουμπί — έτσι ο/η ταμίας μπορεί να αντιπαραβάλει την πληρωμή σου με την
         κίνηση του λογαριασμού.
       </p>
 

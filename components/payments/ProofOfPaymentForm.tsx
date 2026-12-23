@@ -76,7 +76,7 @@ export default function ProofOfPaymentForm({
       <>
         <h1 className="text-2xl font-bold text-charcoal dark:text-coral mb-4">Το λάβαμε — ευχαριστούμε</h1>
         <p className="text-gray-600 dark:text-gray-300">
-          Το αποδεικτικό καταχωρήθηκε. Η ομάδα οικονομικών θα το επιβεβαιώσει και
+          Το αποδεικτικό καταχωρήθηκε. Ο/Η ταμίας θα το επιβεβαιώσει και
           το θέμα θα κλείσει. Δεν χρειάζεται να κάνεις κάτι άλλο.
         </p>
       </>

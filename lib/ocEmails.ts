@@ -220,7 +220,7 @@ const claimButton = (claimUrl: string, label = 'Πλήρωσα — ενημερ�
       ${label}
     </a>
   </p>
-  <p style="font-size:13px;color:#888;">Με το κλικ ενημερώνεται αυτόματα η ομάδα οικονομικών
+  <p style="font-size:13px;color:#888;">Με το κλικ ενημερώνεται αυτόματα ο/η ταμίας
   ότι η κατάθεση έγινε, ώστε να την επιβεβαιώσει και να ολοκληρώσει την εγγραφή σου.</p>`
 
 /**
@@ -453,7 +453,7 @@ export function approvedEmailHtml(firstName: string, claimUrl: string, signerNam
 
   <tr>
     <td class="px" style="padding:24px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Μόλις ολοκληρώσεις την κατάθεση, πάτησε το παρακάτω κουμπί για να ενημερωθεί αυτόματα η ομάδα οικονομικών και ανέβασε το αποδεικτικό της κατάθεσης στην πλατφόρμα μας — θα λάβεις απόδειξη είσπραξης ψηφιακά. Αν χρειάζεσαι το πρωτότυπο της απόδειξης είσπραξης, μας ενημερώνεις για να τη στείλουμε ταχυδρομικά.</p>
+      <p style="margin:0 0 20px 0;">Μόλις ολοκληρώσεις την κατάθεση, πάτησε το παρακάτω κουμπί για να ενημερωθεί αυτόματα ο/η ταμίας και ανέβασε το αποδεικτικό της κατάθεσης στην πλατφόρμα μας — θα λάβεις απόδειξη είσπραξης ψηφιακά. Αν χρειάζεσαι το πρωτότυπο της απόδειξης είσπραξης, μας ενημερώνεις για να τη στείλουμε ταχυδρομικά.</p>
       <p style="margin:0 0 20px 0;">📄 <strong>Κατέβασε το αποδεικτικό της συναλλαγής σε PDF</strong> από το e-banking σου (συνήθως «Αποδεικτικό συναλλαγής» ή «Απόδειξη πληρωμής») και ανέβασέ το με το κουμπί πιο πάνω. Στιγμιότυπο οθόνης γίνεται δεκτό, αλλά το PDF είναι προτιμότερο: δείχνει τον αριθμό συναλλαγής και βεβαιώνει ότι η μεταφορά ολοκληρώθηκε. Αν πλήρωσες σε κατάστημα, φωτογράφισε το χάρτινο παραστατικό.</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;border:1px solid #E0D8D0;border-radius:16px;">
         <tr><td style="padding:18px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#2D2D2D;">
@@ -760,7 +760,7 @@ export function reminderEmailHtml(firstName: string, claimUrl: string, signerNam
 
   <tr>
     <td class="px" style="padding:24px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Μόλις ολοκληρώσεις την κατάθεση, πάτησε το παρακάτω κουμπί για να ενημερωθεί αυτόματα η ομάδα οικονομικών και ανέβασε το αποδεικτικό της κατάθεσης στην πλατφόρμα μας — θα λάβεις απόδειξη είσπραξης ψηφιακά. Αν χρειάζεσαι το πρωτότυπο της απόδειξης είσπραξης, μας ενημερώνεις για να τη στείλουμε ταχυδρομικά.</p>
+      <p style="margin:0 0 20px 0;">Μόλις ολοκληρώσεις την κατάθεση, πάτησε το παρακάτω κουμπί για να ενημερωθεί αυτόματα ο/η ταμίας και ανέβασε το αποδεικτικό της κατάθεσης στην πλατφόρμα μας — θα λάβεις απόδειξη είσπραξης ψηφιακά. Αν χρειάζεσαι το πρωτότυπο της απόδειξης είσπραξης, μας ενημερώνεις για να τη στείλουμε ταχυδρομικά.</p>
       <p style="margin:0 0 20px 0;">📄 <strong>Κατέβασε το αποδεικτικό της συναλλαγής σε PDF</strong> από το e-banking σου (συνήθως «Αποδεικτικό συναλλαγής» ή «Απόδειξη πληρωμής») και ανέβασέ το με το κουμπί πιο πάνω. Στιγμιότυπο οθόνης γίνεται δεκτό, αλλά το PDF είναι προτιμότερο: δείχνει τον αριθμό συναλλαγής και βεβαιώνει ότι η μεταφορά ολοκληρώθηκε. Αν πλήρωσες σε κατάστημα, φωτογράφισε το χάρτινο παραστατικό.</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
         <tr>
@@ -1500,7 +1500,7 @@ export function subscriptionReminderEmailHtml(
           </td>
         </tr>
       </table>
-      <p style="margin:12px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#8A8A8A;">Πάτησέ το μόλις κάνεις τη μεταφορά. Στη σελίδα που θα ανοίξει ζητείται το <strong>αποδεικτικό της συναλλαγής</strong> — έτσι η ομάδα οικονομικών μπορεί να το αντιπαραβάλει με την κίνηση του λογαριασμού και θα λάβεις την απόδειξή σου συντομότερα.</p>
+      <p style="margin:12px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#8A8A8A;">Πάτησέ το μόλις κάνεις τη μεταφορά. Στη σελίδα που θα ανοίξει ζητείται το <strong>αποδεικτικό της συναλλαγής</strong> — έτσι ο/η ταμίας μπορεί να το αντιπαραβάλει με την κίνηση του λογαριασμού και θα λάβεις την απόδειξή σου συντομότερα.</p>
     </td>
   </tr>
 
@@ -1508,7 +1508,7 @@ export function subscriptionReminderEmailHtml(
     <td class="px" style="padding:16px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#5A5A5A;mso-line-height-rule:exactly;">
       <p style="margin:0 0 12px 0;">📄 <strong>Κατέβασε το αποδεικτικό της συναλλαγής σε PDF</strong> από το e-banking σου (συνήθως «Αποδεικτικό συναλλαγής» ή «Απόδειξη πληρωμής») και ανέβασέ το με το κουμπί πιο πάνω. Στιγμιότυπο οθόνης γίνεται δεκτό, αλλά το PDF είναι προτιμότερο: δείχνει τον αριθμό συναλλαγής και βεβαιώνει ότι η μεταφορά ολοκληρώθηκε. Αν πλήρωσες σε κατάστημα, φωτογράφισε το χάρτινο παραστατικό.</p>
       <p style="margin:0 0 12px 0;">💡 Αν μεταφέρεις από άλλη τράπεζα, επίλεξε χρέωση εξόδων <strong>«OUR»</strong> ώστε να φτάσει ολόκληρο το ποσό.</p>
-      <p style="margin:0 0 12px 0;">Μόλις καταχωρηθεί η πληρωμή σου θα λάβεις την απόδειξή σου με email. Αν έχεις ήδη πληρώσει τις τελευταίες ημέρες, αγνόησε αυτό το μήνυμα — ή απάντησέ μας για να το ελέγξουμε.</p>
+      <p style="margin:0 0 12px 0;">Μόλις καταχωρηθεί η πληρωμή σου θα λάβεις την απόδειξή σου με email. Αν έχεις ήδη πληρώσει, ενημέρωσέ μας για να το ελέγξουμε.</p>
     </td>
   </tr>
 
@@ -1560,6 +1560,100 @@ export function subscriptionReminderEmailHtml(
 </html>
 `
   return { subject: 'Υπενθύμιση συνδρομής — Culture for Change', html }
+}
+
+/**
+ * ΕΥΓΕΝΙΚΗ ΥΠΕΝΘΥΜΙΣΗ σε ΜΕΛΟΣ με δύο έτη ανεξόφλητα — το bubble «Προς
+ * διαγραφή» στα Οικονομικά· το καταστατικό προβλέπει διαγραφή
+ * (docs/OC-Processes.md). ΔΕΝ είναι δικό του γράμμα: χτίζεται πάνω στην
+ * `subscriptionReminderEmailHtml` και αλλάζει μόνο επικεφαλίδα, θέμα και
+ * τον πρώτο παράγραφο, προσθέτοντας το κόκκινο πλαίσιο. Έτσι το IBAN, το
+ * κουμπί δήλωσης και οι οδηγίες για το αποδεικτικό μένουν σε ΕΝΑ σημείο —
+ * αν αλλάξει ο λογαριασμός, αλλάζει μία φορά. Ίδια τεχνική με την
+ * τελευταία ειδοποίηση των αιτήσεων (§4α).
+ *
+ * Κάθε αντικατάσταση ΕΛΕΓΧΕΤΑΙ: ένα replace που δεν βρήκε το κείμενό του
+ * γράφεται ΙΔΙΑ με το κανονικό αποτέλεσμα, και θα έστελνε στο μέλος το
+ * χαρούμενο γράμμα της απλής υπενθύμισης με θέμα «τελευταία υπενθύμιση».
+ *
+ * deadlineText: η ημερομηνία όπως θα τη διαβάσει το μέλος («1 Ιανουαρίου
+ * 2027»). Δεν υπολογίζεται εδώ — είναι απόφαση της ΟΣ, όχι του κώδικα.
+ */
+export function subscriptionFinalNoticeEmailHtml(
+  firstName: string,
+  memberFullName: string,
+  owedYears: number[],
+  amount: number,
+  claimUrl: string,
+  deadlineText: string,
+  signerName = 'Culture for Change — Finance',
+): { subject: string; html: string } {
+  const base = subscriptionReminderEmailHtml(firstName, memberFullName, owedYears, amount, claimUrl, signerName)
+
+  // ΠΡΟΣΟΧΗ: μπαίνει ανάμεσα σε <tr> του εξωτερικού πίνακα, άρα ΠΡΕΠΕΙ να
+  // είναι ολόκληρη γραμμή. Σκέτο <table> εκεί το βγάζει ο browser ΕΞΩ από
+  // την άσπρη κάρτα και απλώνεται από άκρη σε άκρη (το είδα, 23/12/2026).
+  const notice = `  <tr>
+    <td class="px" style="padding:8px 48px 0 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0;background-color:#FDECEA;border:2px solid #D93025;border-radius:16px;">
+        <tr><td style="padding:20px 22px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#2D2D2D;mso-line-height-rule:exactly;">
+          <span style="font-size:17px;font-weight:bold;color:#B3261E;">Εκκρεμούν δύο έτη συνδρομής</span><br><br>
+          Σύμφωνα με το καταστατικό του σωματείου, όταν εκκρεμούν <strong>δύο έτη συνδρομής</strong> είμαστε
+          υποχρεωμένοι να προχωρήσουμε σε <strong>διαγραφή μέλους</strong>. Για σένα αυτό σημαίνει
+          <strong>${deadlineText}</strong>.
+          <br><br>
+          Αν υπάρχει κώλυμα οικονομικής φύσης και θέλεις να παραμείνεις μέλος, <strong>απάντησε σε αυτό
+          το email</strong> και θα βρούμε λύση μαζί. Προτιμούμε πολύ περισσότερο να μείνεις.
+        </td></tr>
+      </table>
+    </td>
+  </tr>`
+
+  // Κάθε βήμα ξεχωριστά, με έλεγχο — όχι αλυσίδα από .replace() που σιωπά.
+  // Η ΣΕΙΡΑ είναι σκόπιμη: πρώτα η τηλεφωνική προσπάθεια, μετά τι εκκρεμεί,
+  // και ΜΟΝΟ ΜΕΤΑ το κόκκινο πλαίσιο. Το αντίστροφο — προειδοποίηση
+  // διαγραφής πριν από κάθε συμφραζόμενο — διαβάζεται ως απειλή, και το
+  // «Μια φιλική υπενθύμιση» αμέσως από κάτω ακούγεται κοροϊδία.
+  const steps: Array<[string, string]> = [
+    // 1. Ανοίγουμε με ευχές — δικό της παραγράφου, όχι κολλημένες στο χρέος
+    [
+      'Μια φιλική υπενθύμιση: η συνδρομή σου στο Δίκτυο Culture for Change για ',
+      'Χρόνια πολλά! Καλές γιορτές, με υγεία, ξεκούραση και δημιουργία.</p>\n      <p style="margin:0 0 20px 0;">Η συνδρομή σου στο Δίκτυο Culture for Change για ',
+    ],
+    // 2. Το χαρούμενο κλείσιμο δεν ταιριάζει σε ειδοποίηση διαγραφής
+    [
+      ' Η ετήσια συνδρομή είναι το πιο άμεσο στήριγμα της δράσης του δικτύου — σε ευχαριστούμε προκαταβολικά!',
+      '',
+    ],
+    // 3. Το πλαίσιο μπαίνει ΜΕΤΑ τον πρώτο παράγραφο, πριν από τα ποσά
+    ['  <!-- Payment box -->', `${notice}\n\n  <!-- Payment box -->`],
+    // 4. Δεύτερη ευχή, αμέσως πριν την υπογραφή — κλείνει με το βλέμμα
+    //    στο 2027, όχι με την προθεσμία
+    [
+      '<p style="margin:0;">Φιλικά,</p>',
+      '<p style="margin:0 0 12px 0;">Καλή χρονιά, και ελπίζουμε να σε έχουμε μαζί μας και το 2027.</p>\n      <p style="margin:0;">Φιλικά,</p>',
+    ],
+    // 5. Επικεφαλίδα, τίτλος καρτέλας και preheader
+    ['>ΥΠΕΝΘΥΜΙΣΗ ΣΥΝΔΡΟΜΗΣ<', '>ΕΥΓΕΝΙΚΗ ΥΠΕΝΘΥΜΙΣΗ<'],
+    [
+      '<title>Υπενθύμιση συνδρομής — Culture for Change</title>',
+      '<title>Ευγενική υπενθύμιση — Culture for Change</title>',
+    ],
+    [
+      'Μια φιλική υπενθύμιση για τη συνδρομή σου στο Culture for Change.',
+      'Εκκρεμούν δύο έτη συνδρομής. Αν υπάρχει κώλυμα, γράψε μας — θέλουμε να μείνεις.',
+    ],
+  ]
+
+  let html = base.html
+  for (const [from, to] of steps) {
+    if (!html.includes(from)) {
+      throw new Error(`subscriptionFinalNoticeEmailHtml: δεν βρέθηκε το «${from.slice(0, 48)}…» στο βασικό πρότυπο`)
+    }
+    html = html.replace(from, to)
+  }
+
+  return { subject: 'Χρόνια πολλά - εκκρεμότητα συνδρομών CforC', html }
 }
 
 /**
@@ -2553,7 +2647,7 @@ export function paymentClaimNoticeHtml(name: string, email: string, applicationI
           <a href="https://www.youtube.com/@cultureforchange" style="color:#FF8B6A;text-decoration:none;">YouTube</a>
         </td></tr>
         <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
-        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Εσωτερική ειδοποίηση του Operational Center προς την ομάδα οικονομικών.</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Εσωτερική ειδοποίηση του Operational Center προς τον/την ταμία.</td></tr>
         <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
         ${confidentialityBubbleRow('dark', 0)}
       </table>

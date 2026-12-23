@@ -69,7 +69,7 @@ export default function ClaimConfirm({ token, firstName }: { token: string; firs
         </h1>
         <p className="text-gray-600 dark:text-gray-300">
           Λάβαμε την ενημέρωση ότι ολοκλήρωσες την πληρωμή
-          {uploadedReceipt ? ' μαζί με το αποδεικτικό της κατάθεσης' : ''}. Η ομάδα οικονομικών
+          {uploadedReceipt ? ' μαζί με το αποδεικτικό της κατάθεσης' : ''}. Ο/Η ταμίας
           θα την επιβεβαιώσει σύντομα και θα ολοκληρώσουμε την εγγραφή σου — θα λάβεις email
           με τις οδηγίες πρώτης σύνδεσης. Καλώς όρισες! 💛
         </p>
