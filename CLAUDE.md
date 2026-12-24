@@ -85,23 +85,24 @@ npm start
 npm run lint
 ```
 
-## Έλεγχος ολοκληρωμένης πληρωμής
+## Verifying a completed payment
 
-Μετά από κάθε «Πληρώθηκε» (και σε κάθε αμφιβολία), ένα κλικ δεν σημαίνει ότι
-έγιναν και τα έξι βήματα:
+After every «Πληρώθηκε» (Paid) click — and whenever in doubt — one click does
+not mean all six steps happened:
 
 ```bash
 node --env-file=.env.local scripts/verify-payment.js <email>
 ```
 
-Ελέγχει ΜΟΝΟ διαβάζοντας: Μητρώο (ΑΜ) · Μέλος · Προφίλ ορατό · Συνδρομή έτους ·
-Απόδειξη · Email απόδειξης · ΕΣΟΔΑ+Drive · Αίτηση κλειστή. Exit code 0 μόνο αν
-ολοκληρώθηκαν όλα — άρα μπαίνει και σε έλεγχο.
+It checks READ-ONLY: Μητρώο / registry (membership number) · Member · Profile
+visible · Subscription for the year · Receipt · Receipt email · income sheet +
+Drive · Application closed. Exit code 0 only if every one completed — so it can
+also be used inside a check.
 
-**Γιατί υπάρχει:** 7/10/2026, το «Πληρώθηκε» είχε `maxDuration = 60` ενώ οι δύο
-κλήσεις σε Apps Script είναι μετρημένες στα 43,8s και 57,7s. Το Μητρώο
-προήχθη, η συνάρτηση σκοτώθηκε, και τίποτα άλλο δεν έγινε — χωρίς καμία
-ένδειξη στην οθόνη, γιατί η απάντηση δεν γύρισε ποτέ.
+**Why it exists:** 7/10/2026, the «Πληρώθηκε» button had `maxDuration = 60`
+while its two Apps Script calls are measured at 43.8s and 57.7s. The registry
+row was promoted, the function was killed, and nothing else happened — with no
+indication on the screen, because the response never came back.
 
 ## Environment Configuration
 
@@ -242,13 +243,13 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 - Interval: 5 minutes
 - Prevents 10-30 second cold start delays
 
-Δύο παγίδες, και οι δύο επαληθευμένες στις 30/9/26 με curl:
-- **Ο παλιός host απαντά 503.** Αν το UptimeRobot δείχνει ακόμη στο
-  `faithful-crystal-a2269c9fd9`, ΔΕΝ κρατά τίποτα ζεστό — και οι κρύες
-  εκκινήσεις που περιγράφει αυτή η ενότητα συμβαίνουν κανονικά.
-- **ΟΧΙ `/api/activities`.** Χωρίς διακριτικό απαντά **403**, οπότε το
-  UptimeRobot θα το έβλεπε ως DOWN. Το `/_health` απαντά **204** χωρίς
-  καμία άδεια — αυτό είναι το σωστό σημείο ελέγχου.
+Two traps, both verified on 30/9/26 with curl:
+- **The old host answers 503.** If UptimeRobot still points at
+  `faithful-crystal-a2269c9fd9`, it is keeping NOTHING warm — and the cold
+  starts this section describes are happening normally.
+- **NOT `/api/activities`.** Without a token it answers **403**, so UptimeRobot
+  would read it as DOWN. `/_health` answers **204** with no permission at all —
+  that is the correct check endpoint.
 
 ## Code Style & Development Preferences
 
@@ -330,12 +331,12 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 ## Common Gotchas
 
 1. **Strapi v5 Breaking Changes**: No `attributes` wrapper, explicit media population required. **API uses `documentId` (not numeric `id`) for single-entry operations** (GET/PUT/DELETE). When writing scripts, first fetch all entries to build an `id → documentId` map, then use `documentId` in API paths (e.g. `/api/open-calls/${documentId}`)
-1b. **Εξαίρεση: η συλλογή `members` θέλει ΑΡΙΘΜΗΤΙΚΟ `id` στο PUT.**
-   Έχει δικό της controller με `entityService.update(..., ctx.params.id)`.
-   Με `documentId` απαντά γενικό **500** που μοιάζει με πεσμένο Strapi.
-   Πριν γράψεις script που ενημερώνει μέλη, διάβασε το `patterns.md` της
-   μνήμης του έργου — ο κανόνας ήταν ήδη εκεί από τον Αύγουστο 2026 και
-   τα 97 μέλη απέτυχαν επειδή δεν τον κοίταξα (6/12/2026).
+1b. **Exception: the `members` collection needs a NUMERIC `id` on PUT.**
+   It has its own controller using `entityService.update(..., ctx.params.id)`.
+   With `documentId` it answers a generic **500** that looks like Strapi being
+   down. Before writing a script that updates members, read `patterns.md` in
+   the project memory — the rule was already there from August 2026, and 97
+   members failed because I didn't look at it (6/12/2026).
 2. **Greek Text Handling**: Use Greek locale for uppercasing/lowercasing (`toLocaleUpperCase('el')`)
 3. **Auth Cookie Domain**: Cookies must match deployment domain (localhost vs production)
 4. **Google Translate**: Don't wrap entire page in `notranslate` - be selective
@@ -343,24 +344,24 @@ Strapi Cloud free tier sleeps after 10-15 minutes of inactivity.
 6. **Rate Limiting**: Auth endpoints use in-memory rate limiter (resets on server restart)
 7. **Strapi New Collection Types**: When adding a new collection type to `StrapiDBforCforC/`, you must ALSO register it in `types/generated/contentTypes.d.ts` — add the interface definition AND add the entry to the `ContentType` map at the bottom of the file. Without this, the controller/router/service files will fail with TS2345 ("not assignable to parameter of type 'ContentType'")
 8. **Strapi Cloud Manual Setup**: After pushing new collection types or schema changes to the Strapi repo, always provide the user with a checklist of manual steps needed in the Strapi Cloud dashboard. This includes: creating the collection type if it doesn't auto-deploy, setting API permissions (Settings → Users & Permissions → Roles → Public → enable find/findOne for the new collection), and configuring any relation fields. Code changes alone are not enough — the cloud DB needs manual configuration too.
-9. **Το όριο που ζήτησες δεν είναι το όριο που πήρες — και η συλλογή ΜΕΓΑΛΩΝΕΙ.**
-   Πριν γράψεις ερώτημα που διαβάζει «όλα» τα Χ, απάντησε δύο πράγματα: (α) πόσα Χ
-   υπάρχουν ΣΗΜΕΡΑ — μέτρησέ τα με `pagination[pageSize]=1` και διάβασε το
-   `meta.pagination.total`, μην τα υποθέσεις — και (β) τι γίνεται στο 101ο. Αν η
-   απάντηση στο (β) είναι «δεν ξέρω», το ερώτημα είναι λάθος.
-   Το Strapi κόβει ΣΙΩΠΗΛΑ στο `rest.maxLimit` του `StrapiDBforCforC/config/api.ts`
-   — **1000 από τις 9/12/2026, 100 πριν από αυτό** — ή στον αριθμό που ζήτησες, όποιο
-   είναι μικρότερο. Κανένα σφάλμα, κανένα μήνυμα. Η αποτυχία γράφεται ΙΔΙΑ με το
-   κανονικό αποτέλεσμα — «δεν βρέθηκε» αντί «δεν κοίταξα». Το ανέβασμα του ορίου
-   ΜΕΤΑΚΙΝΗΣΕ τον γκρεμό, δεν τον κατάργησε.
-   Ερώτημα που φιλτράρει σε φυσικά μικρό υποσύνολο (ένας μήνας, μία αίτηση, ένα
-   email) είναι ασφαλές· γράψε στο σχόλιο ΓΙΑΤΙ είναι.
-   Μετρημένο 8/12/2026, τρία σημεία έπασχαν μαζί: η αναζήτηση μέλους του OC και ο
-   κατάλογος των ομάδων εργασίας ζητούσαν `limit=1000` και έβλεπαν 100 από 120
-   μέλη — είκοσι μέλη ΑΟΡΑΤΑ· η επικόλληση τράπεζας ζητούσε `pageSize=100` για
-   τον έλεγχο διπλότυπων με 93 αποδείξεις, άρα στην 101η θα πρότεινε ΔΕΥΤΕΡΗ
-   απόδειξη για κατάθεση που είχε ήδη τη δική της. Και οι τρεις γραμμές
-   γράφτηκαν ακολουθώντας οδηγία ΜΕΣΑ σε αυτό το αρχείο.
+9. **The limit you asked for is not the limit you got — and the collection GROWS.**
+   Before writing a query that reads "all" the X, answer two things: (a) how many X
+   exist TODAY — count them with `pagination[pageSize]=1` and read
+   `meta.pagination.total`, don't assume — and (b) what happens at the 101st. If the
+   answer to (b) is "I don't know", the query is wrong.
+   Strapi truncates SILENTLY at `rest.maxLimit` in `StrapiDBforCforC/config/api.ts`
+   — **1000 since 9/12/2026, 100 before that** — or at the number you asked for,
+   whichever is smaller. No error, no message. The failure is written EXACTLY like
+   the normal result — "not found" instead of "didn't look". Raising the cap MOVED
+   the cliff, it did not remove it.
+   A query that filters down to a naturally small subset (one month, one
+   application, one email) is safe; write in the comment WHY it is.
+   Measured 8/12/2026, three places were affected at once: the OC's member search
+   and the working-groups listing asked for `limit=1000` and saw 100 of 120
+   members — twenty members INVISIBLE; the bank paste asked for `pageSize=100` for
+   its duplicate check with 93 receipts, so at the 101st it would have proposed a
+   SECOND receipt for a deposit that already had one. All three lines were written
+   following an instruction INSIDE this very file.
 
 @/Users/yoryosstyl/soul/projects/cforc-website.md
 
@@ -378,7 +379,7 @@ reviewable by construction.
 ## Architecture Lessons (post-mortems)
 
 1. **Never chain synchronous webhooks A→B→A** (Vercel → Apps Script → back
-   into Vercel). The OC «Πληρώθηκε» button (Aug 2026) reused the Sheet's
+   into Vercel). The OC «Πληρώθηκε» (Paid) button (Aug 2026) reused the Sheet's
    payment handler "for DRY", which called back into the site for member
    creation + emails — a nested Google-in-the-middle round trip that
    returned mangled responses ("unknown error") after the work had already
@@ -386,7 +387,8 @@ reviewable by construction.
    was achieved via a NETWORK hop instead of a code import. Correct
    pattern: extract the shared logic into a lib (`lib/paymentCompletion.ts`)
    and call it locally from every entry point; remote systems should do
-   only their own side (the Sheet promotes rows and returns the ΑΜ) and
+   only their own side (the Sheet promotes rows and returns the ΑΜ /
+   membership number) and
    never act as middlemen for work the caller can do itself.
 2. **Vercel functions default to a 10s limit** — any route that generates
    PDFs or sends multiple emails needs `export const maxDuration = 60`.

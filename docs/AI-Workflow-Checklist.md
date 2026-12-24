@@ -20,8 +20,8 @@ say so.
       more solutions than the first.
 - [ ] **Name the constraint that eliminates options.** Budget, licence, missing
       data, disk. A solution that ignores a constraint is not a solution.
-      **Το παράθυρο παγώματος ΔΕΝ ισχύει εδώ** (οδηγία 2/10/2026): αφορά τα
-      έργα του Inside Spaceman, όχι το CforC. Δεν αναφέρεται ως περιορισμός.
+      **The freeze window does NOT apply here** (instruction of 2/10/2026): it
+      covers Inside Spaceman's projects, not CforC. Don't cite it as a constraint.
 - [ ] **Enumerate the full option space, never two.** If exactly two options are
       about to be offered — especially "do the risky thing" vs "give up" — stop
       and keep looking. There is almost always a cheaper third.
@@ -33,15 +33,16 @@ say so.
       worth it. Never bury the quick option as a "fallback" beneath the one that
       seems more correct.
 - [ ] **Check what already exists before building new.** The preview size went
-      into the existing `colWidths` of `OcPrefs`, so «Επαναφορά διάταξης παντού»
-      already resets it: no new endpoint, no new storage, no new reset button.
+      into the existing `colWidths` of `OcPrefs`, so the «Επαναφορά διάταξης
+      παντού» (Reset layout everywhere) button already resets it: no new
+      endpoint, no new storage, no new reset button.
 - [ ] **Say the price.** Download *and* installed footprint, runtime, annual
       cost, and whether it is reversible. Disk here runs at ~98%.
 
 > **30/9/2026.** Box 3's key catalogue was written from a one-line `grep` over
 > `process.env`. Three of its `required` judgements were wrong because the
 > fallback sat on the *next* line. The screen then reported a working feature as
-> «νεκρή στην παραγωγή». Planning failure, not a coding failure.
+> "dead in production". Planning failure, not a coding failure.
 
 ---
 
@@ -66,8 +67,9 @@ grep -rn "<the thing>" --include=*.ts --include=*.tsx app lib components scripts
 > including a live «Strapi Admin» link in the OC pointing at a host returning
 > 503. Fixing only the one that was noticed would have left five.
 
-> **29/9/2026.** A connectivity check was built for ΕΣΟΔΑ-ΕΞΟΔΑ alone. Six other
-> Google files existed, including the CforC Μητρώο.
+> **29/9/2026.** A connectivity check was built for the ΕΣΟΔΑ-ΕΞΟΔΑ
+> (income/expenses) sheet alone. Six other Google files existed, including the
+> CforC Μητρώο (member registry).
 
 ---
 
