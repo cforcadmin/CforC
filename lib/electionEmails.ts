@@ -17,6 +17,7 @@
  * Αν δεν το πει το γράμμα, το μέλος απαντά νομίζοντας ότι είναι κρυμμένο.
  */
 import { houseEmail, p, quoteBox } from '@/lib/emailShell'
+import { greetingName } from '@/lib/firstNames'
 import { escapeHtml } from '@/lib/campaignBlocks'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { ASSEMBLY_DATE_TEXT, TERM_TEXT, deadlineText, daysUntilDeadline } from '@/lib/elections'
@@ -48,7 +49,7 @@ export function nudgeArrivedEmail(o: NudgeLetterOpts): { subject: string; html: 
     html: houseEmail({
       title: 'ΚΑΠΟΙΟΣ ΣΕ ΣΚΕΦΤΗΚΕ',
       preview: 'Ένα μέλος του δικτύου άφησε ένα μήνυμα για σένα.',
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.memberName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.memberName)))},`)
         + p('Ένα μέλος του δικτύου άφησε ένα μήνυμα για σένα, με αφορμή τις εκλογές του Φεβρουαρίου.')
         + quoteBox(escapeHtml(o.message).replace(/\n+/g, '<br>'))
         + p('Ποιο μέλος είναι, δεν το ξέρουμε ούτε εμείς: το όνομά του κρυπτογραφείται πριν αποθηκευτεί και το κλειδί δεν βρίσκεται στο site.')

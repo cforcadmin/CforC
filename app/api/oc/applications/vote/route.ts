@@ -215,8 +215,10 @@ export async function POST(request: NextRequest) {
   // και οι Ομάδες Εργασίας σωστό (joinRejectedEmail) — έλειπε μόνο εδώ, και
   // φάνηκε μία φορά σε έναν χρόνο, γι' αυτό δεν το πρόσεξε κανείς.
   //
-  // Κοινοποίηση: Admin και Community — ΟΧΙ Οικονομικά. Η απόρριψη δεν ανοίγει
-  // καμία οικονομική εκκρεμότητα, σε αντίθεση με την έγκριση.
+  // Κοινοποίηση: Οικονομικά, Admin και Community — ίδια με την έγκριση.
+  // Η πρώτη γραφή άφηνε έξω τα Οικονομικά με το σκεπτικό ότι η απόρριψη δεν
+  // ανοίγει οικονομική εκκρεμότητα· απόφαση Yoryos 29/12/2026: και οι τρεις
+  // θέσεις βλέπουν κάθε απόφαση επί αιτήσεων, όχι μόνο όσες φέρνουν χρήμα.
   if (finalState === 'rejected' && app.Email) {
     const signer = await getSeatHolder('community')
     const signerName = signer?.engName || signer?.name || 'Culture for Change — Community'
@@ -229,7 +231,7 @@ export async function POST(request: NextRequest) {
     })
     await sendOcEmailOrWarn('applications/vote: απόρριψη αίτησης', String(app.Email).trim(), tpl.subject, tpl.html, {
       from: COMMUNITY_FROM, replyTo: COMMUNITY_EMAIL,
-      cc: [ADMIN_EMAIL, COMMUNITY_EMAIL],
+      cc: [FINANCE_EMAIL, ADMIN_EMAIL, COMMUNITY_EMAIL],
     })
   }
 

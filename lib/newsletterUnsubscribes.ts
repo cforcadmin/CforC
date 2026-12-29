@@ -1,4 +1,5 @@
 import { campaignEmailHtml } from '@/lib/campaignBlocks'
+import { greetingName } from '@/lib/firstNames'
 import { sendOcEmailResult, COMMUNITY_FROM, UNSUBSCRIBE_CC } from '@/lib/ocEmails'
 
 /**
@@ -100,7 +101,7 @@ async function strapiSubscribers(): Promise<StrapiSub[]> {
  */
 export function farewellEmail(firstName?: string | null): { subject: string; html: string; text: string } {
   const name = String(firstName || '').trim()
-  const greeting = name ? `Γεια σου ${name},` : 'Γεια σου,'
+  const greeting = name ? `Γεια σου ${greetingName(name)},` : 'Γεια σου,'
   return campaignEmailHtml({
     subject: 'Η απεγγραφή σου από το newsletter ολοκληρώθηκε',
     preheader: 'Σε αφαιρέσαμε από τη λίστα του newsletter. Αν άλλαξες γνώμη, η πόρτα είναι ανοιχτή.',

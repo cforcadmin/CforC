@@ -7,6 +7,7 @@
  *  · απόρριψη διπλοεγγραφής προς το μέλος
  */
 import { confidentialityBubbleRow } from '@/lib/emailDisclaimer'
+import { greetingName } from '@/lib/firstNames'
 
 const SITE = 'https://cultureforchange.net'
 const LIBRARY_URL = `${SITE}/profile?section=library`
@@ -168,7 +169,7 @@ export function librarySubmissionThanksHtml(opts: {
   pending: boolean
 }): { subject: string; html: string } {
   const body = `
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(greetingName(opts.firstName))},</p>
       <p style="margin:0 0 20px 0;">Ευχαριστούμε! Η καταχώρησή σου στην <strong>Ανοιχτή Βιβλιοθήκη</strong> του δικτύου ολοκληρώθηκε.</p>
       ${itemCard(opts.title, [`Θεματική: ${opts.theme}`])}
       ${opts.pending
@@ -206,7 +207,7 @@ export function libraryDuplicateReviewHtml(opts: {
 }): { subject: string; html: string } {
   const pct = Math.round(opts.similarity * 100)
   const body = `
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(opts.librarianName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(greetingName(opts.librarianName))},</p>
       <p style="margin:0 0 20px 0;">Μια νέα καταχώρηση μοιάζει με τεκμήριο που υπάρχει ήδη στη βιβλιοθήκη${
         opts.sharedWords ? ` — <strong>${opts.sharedWords} κοινές λέξεις</strong> στον τίτλο` : ''
       } (ομοιότητα <strong>${pct}%</strong>). Δεν δημοσιεύτηκε — περιμένει την απόφασή σου.</p>
@@ -239,7 +240,7 @@ export function libraryRejectedHtml(opts: {
   reason?: string
 }): { subject: string; html: string } {
   const body = `
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(greetingName(opts.firstName))},</p>
       <p style="margin:0 0 20px 0;">Ευχαριστούμε που πρόσθεσες τεκμήριο στην Ανοιχτή Βιβλιοθήκη. Μετά από έλεγχο, η καταχώρηση δεν δημοσιεύτηκε γιατί το υλικό υπάρχει ήδη στη βιβλιοθήκη.</p>
       <p class="ink-faint" style="margin:0 0 8px 0;font-size:13px;letter-spacing:1px;color:#5A5A5A;font-weight:bold;">Η ΚΑΤΑΧΩΡΗΣΗ ΣΟΥ</p>
       ${itemCard(opts.title, [])}

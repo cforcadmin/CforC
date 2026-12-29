@@ -36,11 +36,22 @@ describe('Αντίγραφα έγκρισης αίτησης', () => {
 
   it('ισχύει και για το «παλιάς φόρμας» πρότυπο — μία κοινή αποστολή', () => {
     const src = fs.readFileSync('app/api/oc/applications/vote/route.ts', 'utf8')
-    // Ένα ΚΑΙ ΜΟΝΟ σημείο αποστολής για τα δύο πρότυπα: αν γίνουν δύο, το cc
-    // θα ξεχαστεί στο ένα. Πιάνει και τις δύο μορφές κλήσης — από 24/10/2026
-    // η διαδρομή χρησιμοποιεί sendOcEmailOrWarn, που ΕΛΕΓΧΕΙ το αποτέλεσμα.
-    expect(src.match(/await sendOcEmail(?:OrWarn)?\(/g) || []).toHaveLength(1)
-    expect(src).toContain('app.Photo ? approvedEmailHtml : approvedLegacyEmailHtml')
+    // Ένα ΚΑΙ ΜΟΝΟ σημείο αποστολής για τα δύο πρότυπα ΕΓΚΡΙΣΗΣ: αν γίνουν
+    // δύο, το cc θα ξεχαστεί στο ένα. Πιάνει και τις δύο μορφές κλήσης — από
+    // 24/10/2026 η διαδρομή χρησιμοποιεί sendOcEmailOrWarn, που ΕΛΕΓΧΕΙ το
+    // αποτέλεσμα.
+    //
+    // 29/12/2026: ο έλεγχος κοιτάζει πλέον ΜΟΝΟ το μπλοκ της έγκρισης, όχι
+    // όλο το αρχείο. Η διαδρομή στέλνει τώρα και γράμμα απόρριψης, άρα οι
+    // αποστολές στο αρχείο είναι δύο — το νόημα όμως δεν άλλαξε: η έγκριση
+    // έχει ΜΙΑ αποστολή για τα δύο πρότυπά της.
+    const from = src.indexOf("if (finalState === 'approved'")
+    const to = src.indexOf("if (finalState === 'rejected'")
+    expect(from).toBeGreaterThan(-1)
+    expect(to).toBeGreaterThan(from)
+    const approval = src.slice(from, to)
+    expect(approval.match(/await sendOcEmail(?:OrWarn)?\(/g) || []).toHaveLength(1)
+    expect(approval).toContain('app.Photo ? approvedEmailHtml : approvedLegacyEmailHtml')
   })
 })
 

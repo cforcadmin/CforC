@@ -19,6 +19,7 @@
  */
 
 import { houseEmail, p, quoteBox } from '@/lib/emailShell'
+import { greetingName } from '@/lib/firstNames'
 import { escapeHtml } from '@/lib/campaignBlocks'
 
 const firstName = (full: string) => String(full || '').trim().split(/\s+/)[0] || String(full || '')
@@ -36,7 +37,7 @@ export function joinAcceptedEmail(o: GroupLetterOpts): { subject: string; html: 
     html: houseEmail({
       title: 'ΕΙΣΑΙ ΣΤΗΝ ΟΜΑΔΑ',
       preview: `Το αίτημά σου για την ομάδα ${o.groupName} εγκρίθηκε.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.memberName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.memberName)))},`)
         + p(`Το αίτημά σου για συμμετοχή στην Ομάδα Εργασίας <strong>${escapeHtml(o.groupName)}</strong> εγκρίθηκε — είσαι πλέον μέλος της.`)
         + p('Θα βρεις την ομάδα, τα μέλη και το υλικό της στη σελίδα σου. Ο/Η συντονιστής/τρια θα επικοινωνήσει μαζί σου για τα επόμενα βήματα.', 24),
       cta: { href: o.groupsUrl, label: 'Οι ομάδες μου' },
@@ -52,7 +53,7 @@ export function joinRejectedEmail(o: GroupLetterOpts): { subject: string; html: 
     html: houseEmail({
       title: 'ΓΙΑ ΤΟ ΑΙΤΗΜΑ ΣΟΥ',
       preview: `Το αίτημά σου για την ομάδα ${o.groupName} δεν προχώρησε αυτή τη φορά.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.memberName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.memberName)))},`)
         + p(`Το αίτημά σου για συμμετοχή στην Ομάδα Εργασίας <strong>${escapeHtml(o.groupName)}</strong> δεν προχώρησε αυτή τη φορά.`)
         + p('Αυτό δεν λέει κάτι για τη δουλειά ή τη συμμετοχή σου στο δίκτυο: οι ομάδες ρυθμίζουν μόνες τους τον ρυθμό και τη σύνθεσή τους, και οι ανάγκες τους αλλάζουν.')
         + p('Αν θέλεις να μάθεις περισσότερα ή να το συζητήσεις, απάντησε σε αυτό το email. Οι υπόλοιπες ομάδες του δικτύου παραμένουν ανοιχτές.', 24),
@@ -68,7 +69,7 @@ export function addedToGroupEmail(o: GroupLetterOpts): { subject: string; html: 
     html: houseEmail({
       title: 'ΠΡΟΣΤΕΘΗΚΕΣ ΣΕ ΟΜΑΔΑ',
       preview: `Είσαι πλέον μέλος της ομάδας ${o.groupName}.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.memberName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.memberName)))},`)
         + p(`Ο/Η συντονιστής/τρια της Ομάδας Εργασίας <strong>${escapeHtml(o.groupName)}</strong> σε πρόσθεσε στα μέλη της.`)
         + p('Δεν χρειάζεται να κάνεις κάτι. Θα βρεις την ομάδα στη σελίδα σου, μαζί με τα μέλη και το υλικό της.')
         + p('Αν αυτό έγινε κατά λάθος, απάντησε σε αυτό το email και θα το διορθώσουμε.', 24),
@@ -84,7 +85,7 @@ export function removedFromGroupEmail(o: GroupLetterOpts): { subject: string; ht
     html: houseEmail({
       title: 'ΑΛΛΑΓΗ ΣΤΑ ΜΕΛΗ',
       preview: `Δεν είσαι πλέον στα μέλη της ομάδας ${o.groupName}.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.memberName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.memberName)))},`)
         + p(`Δεν είσαι πλέον στα μέλη της Ομάδας Εργασίας <strong>${escapeHtml(o.groupName)}</strong>.`)
         + p('Σου το γράφουμε για να το μάθεις από εμάς και όχι από τη λίστα. Οι ομάδες αλλάζουν σύνθεση κατά τη διάρκεια της δουλειάς τους, και αυτό δεν αλλάζει τίποτα στη συμμετοχή σου στο δίκτυο.')
         + p('Αν έγινε κατά λάθος, ή αν θέλεις να επιστρέψεις, απάντησε σε αυτό το email.', 24),
@@ -120,7 +121,7 @@ export function groupApprovedEmail(o: ProposalLetterOpts): { subject: string; ht
     html: houseEmail({
       title: 'Η ΟΜΑΔΑ ΕΓΚΡΙΘΗΚΕ',
       preview: `Η πρόταση για την ομάδα ${o.groupName} εγκρίθηκε — η ομάδα είναι πλέον στο δίκτυο.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.proposerName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.proposerName)))},`)
         + p(`Η πρόταση σου για την Ομάδα Εργασίας <strong>${escapeHtml(o.groupName)}</strong> εγκρίθηκε. Η ομάδα δημιουργήθηκε και είναι ήδη ορατή στα μέλη του δικτύου, με εσένα στον συντονισμό της.`)
         + p('<strong>Τι χρειάζεται να κάνεις.</strong> Η περιγραφή που βλέπουν τα μέλη είναι, προς το παρόν, το κείμενο της πρότασής σου:')
         + (o.description ? quoteBox(escapeHtml(String(o.description)).replace(/\n+/g, '<br>')) : '')
@@ -140,7 +141,7 @@ export function groupRejectedEmail(o: Omit<ProposalLetterOpts, 'manageUrl'> & { 
     html: houseEmail({
       title: 'ΓΙΑ ΤΗΝ ΠΡΟΤΑΣΗ ΣΟΥ',
       preview: `Η πρόταση για την ομάδα ${o.groupName} δεν προχωρά προς το παρόν.`,
-      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(firstName(o.proposerName))},`)
+      body: p(`Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName(o.proposerName)))},`)
         + p(`Σε ευχαριστούμε για την πρόταση για την Ομάδα Εργασίας <strong>${escapeHtml(o.groupName)}</strong> — και για τον χρόνο που έδωσες να τη διατυπώσεις.`)
         + p('Η Συντονιστική Ομάδα την εξέτασε και αποφάσισε να μην προχωρήσει προς το παρόν. Αυτό αφορά τη στιγμή και το πλαίσιο, όχι την αξία της: μια ομάδα χρειάζεται μέλη με διαθέσιμο χρόνο, σύνδεση με τη στρατηγική του δικτύου και κάποιον να την κρατήσει ζωντανή.')
         + p('Αν θέλεις, ας τη συζητήσουμε. Μια πρόταση που δεν προχώρησε φέτος συχνά επιστρέφει αλλιώς — πιο στοχευμένη, ή ως δουλειά μέσα σε ομάδα που υπάρχει ήδη. Απάντησε σε αυτό το email και θα βρούμε χρόνο.', 24),

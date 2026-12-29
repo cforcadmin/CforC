@@ -10,6 +10,7 @@
 import { FINANCE_MONTHLY_STEPS, renderGuideHtml, adminPhrase } from './financeMonthlyGuide'
 import { PUBLIC_SITE_URL } from '@/lib/siteUrl'
 import { confidentialityBubble, confidentialityBubbleRow, confidentialityBubbleBand } from '@/lib/emailDisclaimer'
+import { greetingName } from '@/lib/firstNames'
 import { DIGEST_DAY_OF_MONTH } from '@/lib/contractReminders'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
@@ -274,7 +275,7 @@ export function applicationReceivedEmailHtml(firstName: string, signerName = 'Cu
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Σε ευχαριστούμε! Λάβαμε την αίτηση εγγραφής σου στο <strong>Culture For Change</strong>.</p>
       <p style="margin:0 0 20px 0;">Η Ομάδα Συντονισμού θα την εξετάσει και θα λάβεις απάντηση στο email σου
       το συντομότερο δυνατόν.</p>
@@ -392,7 +393,7 @@ export function approvedEmailHtml(firstName: string, claimUrl: string, signerNam
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Θα θέλαμε να σε ενημερώσουμε ότι το αίτημα εγγραφής μέλους που υπέβαλες στο Culture for Change έχει εγκριθεί!</p>
       <p style="margin:0 0 20px 0;">Για να ολοκληρωθεί η διαδικασία της εγγραφής σου στο δίκτυο θα χρειαστεί, εντός 30 ημερών, να καταθέσεις το κόστος της εγγραφής που ανέρχεται στα 10€ (εφάπαξ ποσό) και την ετήσια συνδρομή σου για το οικονομικό έτος ${year} που ανέρχεται στα 35€ (ανανεώνεται κάθε έτος).</p>
     </td>
@@ -700,7 +701,7 @@ export function reminderEmailHtml(firstName: string, claimUrl: string, signerNam
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Μια φιλική υπενθύμιση από το Culture for Change: το αίτημα εγγραφής σου έχει εγκριθεί και το μόνο που απομένει για να ολοκληρωθεί η εγγραφή σου είναι η καταβολή της εγγραφής και της ετήσιας συνδρομής σου.</p>
           </td>
   </tr>
@@ -876,7 +877,7 @@ export function paymentFailedEmailHtml(firstName: string, claimUrl: string, sign
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Σε ευχαριστούμε που μας ενημέρωσες για την καταβολή της συνδρομής σου. Δυστυχώς, μέχρι στιγμής <strong>η κατάθεση δεν έχει εμφανιστεί στον τραπεζικό μας λογαριασμό</strong>.</p>
       <p style="margin:0 0 20px 0;">Σε παρακαλούμε να ελέγξεις ότι η μεταφορά ολοκληρώθηκε σωστά (σωστό IBAN, αιτιολογία, ποσό). Έχε υπόψη ότι:</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;">
@@ -1057,7 +1058,7 @@ export function welcomeEmailHtml(firstName: string, signerName = 'Culture for Ch
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Σε καλωσορίζουμε στο <strong>Culture For Change</strong>! 🎉 Η πληρωμή σου καταχωρήθηκε, το email σου έχει προστεθεί στη βάση δεδομένων της ιστοσελίδας μας και το προφίλ σου είναι έτοιμο για ενεργοποίηση.</p>
     </td>
   </tr>
@@ -1239,7 +1240,7 @@ export function financeWelcomeEmailHtml(firstName: string, signerName = 'Culture
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Καλώς ήρθες στο Culture For Change! Η πληρωμή της εγγραφής και της ετήσιας συνδρομής σου καταχωρήθηκε.</p>
       <p style="margin:0 0 20px 0;">📎 Επισυνάπτεται η <strong>απόδειξη είσπραξης</strong> σε PDF. Αν χρειάζεσαι το πρωτότυπο, απάντησε σε αυτό το email για να τη στείλουμε ταχυδρομικά.</p>
     </td>
@@ -1348,7 +1349,7 @@ export function manualReceiptEmailHtml(firstName: string, detail: string, signer
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Η πληρωμή σου (<strong>${detail}</strong>) καταχωρήθηκε. Σε ευχαριστούμε!</p>
       <p style="margin:0 0 20px 0;">📎 Επισυνάπτεται η <strong>απόδειξη είσπραξης</strong> σε PDF. Αν χρειάζεσαι κάτι σχετικό με την απόδειξη, απάντησε σε αυτό το email.</p>
     </td>
@@ -1470,7 +1471,7 @@ export function subscriptionReminderEmailHtml(
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Μια φιλική υπενθύμιση: η συνδρομή σου στο Δίκτυο Culture for Change για ${yearsText} εκκρεμεί. Η ετήσια συνδρομή είναι το πιο άμεσο στήριγμα της δράσης του δικτύου — σε ευχαριστούμε προκαταβολικά!</p>
     </td>
   </tr>
@@ -1719,7 +1720,7 @@ export function renewalPaymentFailedEmailHtml(
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Σε ευχαριστούμε που μας ενημέρωσες για την καταβολή της συνδρομής σου. Δυστυχώς, μέχρι στιγμής <strong>η κατάθεση δεν έχει εμφανιστεί στον τραπεζικό μας λογαριασμό</strong>.</p>
       <p style="margin:0 0 20px 0;">Σε παρακαλούμε να ελέγξεις ότι η μεταφορά ολοκληρώθηκε σωστά (σωστό IBAN, αιτιολογία, ποσό). Έχε υπόψη ότι:</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;">
@@ -2127,7 +2128,7 @@ export function treasuryReminderEmailHtml(
 
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      <p style="margin:0 0 20px 0;">${firstName ? firstName + ',' : 'Καλημέρα,'}</p>
+      <p style="margin:0 0 20px 0;">${firstName ? greetingName(firstName) + ',' : 'Καλημέρα,'}</p>
       <p style="margin:0 0 20px 0;">αρχή μήνα — ώρα να καταχωρηθεί το υπόλοιπο του ταμείου για τον <strong>${monthLabel}</strong>.</p>
       ${lastBlock}
       <p style="margin:0 0 8px 0;">Άνοιξε το πλακίδιο «Ταμείο» στην Επισκόπηση του OC και γράψε το υπόλοιπο της τράπεζας όπως το βλέπεις σήμερα.</p>
@@ -2216,7 +2217,7 @@ export function monthReadyEmailHtml(
 
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      <p style="margin:0 0 20px 0;">${adminFirstName ? adminFirstName + ',' : 'Καλημέρα,'}</p>
+      <p style="margin:0 0 20px 0;">${adminFirstName ? greetingName(adminFirstName) + ',' : 'Καλημέρα,'}</p>
       <p style="margin:0 0 20px 0;">${who} έλεγξε τη μηνιαία εικόνα του <strong>${monthLabel}</strong> και πάτησε «Έτοιμο προς αποστολή». Η δεύτερη υπογραφή είναι δική σου: μπες στο OC → Οικονομικά → Μηνιαία εικόνα και πάτησε <strong>«Αποστολή στο λογιστήριο»</strong>.</p>
     </td>
   </tr>
@@ -2498,7 +2499,7 @@ export function departureEmailHtml(firstName: string, signerName = 'Culture for 
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${firstName},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${greetingName(firstName)},</p>
       <p style="margin:0 0 20px 0;">Λυπούμαστε που σε βλέπουμε να φεύγεις από το Culture For Change. Σε ευχαριστούμε
       θερμά για όσα μοιράστηκες μαζί μας όλο αυτό το διάστημα — η παρουσία σου έκανε το δίκτυο πλουσιότερο.</p>
       <p style="margin:0 0 20px 0;">Αν κάποια στιγμή θελήσεις να επιστρέψεις, οι εγγραφές είναι πάντα ανοιχτές —
@@ -3214,7 +3215,7 @@ export function expenseClaimDueEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(greetingName(opts.firstName))},</p>
       <p style="margin:0 0 20px 0;">Το εξοδολόγιο
       <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> εκκαθαρίστηκε και,
       μετά τον υπολογισμό, <strong>δεν προκύπτει ποσό προς εσένα</strong> — αντίθετα, εκκρεμεί ποσό <strong>προς το σωματείο</strong>.</p>
@@ -3326,7 +3327,7 @@ export function expenseClaimDueCorrectedEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(greetingName(opts.firstName))},</p>
       <p style="margin:0 0 20px 0;">Σου στείλαμε νωρίτερα γράμμα για το εξοδολόγιο
       <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> με ποσό
       <span style="text-decoration:line-through;">${escapeHtml(opts.previousDue)}</span>.
@@ -3476,7 +3477,7 @@ export function expenseClaimPaidEmailHtml(opts: {
   </tr>
   <tr>
     <td class="px ink" style="padding:36px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(opts.firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(greetingName(opts.firstName))},</p>
       <p style="margin:0 0 20px 0;">${opts.noPayment ? 'Το εξοδολόγιο' : 'Η κατάθεση για το εξοδολόγιο'}
       <span style="color:#C9552F;font-weight:bold;">${escapeHtml(opts.claimNumber)}</span> ${opts.noPayment ? 'έκλεισε <strong>χωρίς να γίνει κατάθεση</strong>.' : 'έγινε.'}</p>
     </td>
@@ -3856,7 +3857,7 @@ export function applicationExpiredEmailHtml(opts: {
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName))},</p>
       <p style="margin:0 0 20px 0;">Η αίτησή σου για εγγραφή στο Culture for Change εγκρίθηκε από το ΔΣ${approvedWhen}. Για να ολοκληρωθεί η εγγραφή χρειαζόταν η καταβολή της εγγραφής και της ετήσιας συνδρομής μέσα σε 30 ημέρες από την έγκριση.</p>
       <p style="margin:0 0 20px 0;">Η προθεσμία αυτή πέρασε χωρίς να λάβουμε την πληρωμή${despite}, και έτσι <strong>η αίτησή σου έληξε</strong>: η έγκριση δεν ισχύει πια και όποιος σύνδεσμος πληρωμής σου είχε σταλεί δεν ισχύει. Αν στο μεταξύ έκανες την κατάθεση, απάντησε σε αυτό το email για να το ελέγξουμε.</p>
       <p style="margin:0 0 20px 0;">Σύμφωνα με τον Γενικό Κανονισμό Προστασίας Δεδομένων (GDPR), έχουμε την υποχρέωση να διαγράφουμε τα στοιχεία των αιτήσεων που δεν ολοκληρώνονται με πληρωμή μέσα σε 30 ημέρες από την έγκριση. Τα προσωπικά στοιχεία που μας έδωσες με την αίτησή σου θα διαγραφούν από τα αρχεία μας.</p>
@@ -4005,7 +4006,7 @@ export function applicationRejectedEmailHtml(opts: {
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${escapeHtml(greetingName(firstName))},</p>
       <p style="margin:0 0 20px 0;">Σε ευχαριστούμε για το αίτημα εγγραφής σου στο Culture for Change. Το ΔΣ το εξέτασε${examinedWhen} και η απόφαση ήταν <strong>να μην προχωρήσει</strong>.</p>
       <p style="margin:0 0 20px 0;">Το Culture for Change είναι ένα δίκτυο επαγγελματιών του πολιτισμού για την κοινωνική καινοτομία, και με βάση αυτό τίθενται τα κριτήρια υποδοχής νέων μελών. Η απόφαση αφορά αυτά τα κριτήρια και όχι την αξία της δουλειάς σου.</p>
       <p style="margin:0 0 20px 0;">Αν η δουλειά σου συναντηθεί με αυτή την κατεύθυνση, μπορείς να υποβάλεις νέα αίτηση όποτε το κρίνεις — θα τη δούμε από την αρχή.</p>
@@ -4311,7 +4312,7 @@ export function emailChangedEmailHtml(
   <!-- Body -->
   <tr>
     <td class="px" style="padding:40px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
-      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(firstName)},</p>
+      <p style="margin:0 0 20px 0;">Αγαπητή/αγαπητέ ${esc(greetingName(firstName))},</p>
       <p style="margin:0 0 20px 0;">Το email του λογαριασμού σου ως μέλος του <strong>Culture For Change</strong> άλλαξε. Το στέλνουμε και στις δύο διευθύνσεις, για να το ξέρεις όπου κι αν διαβάζεις.</p>
     </td>
   </tr>
