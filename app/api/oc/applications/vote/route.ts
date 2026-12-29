@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { verifyToken, generatePaymentClaimToken } from '@/lib/auth'
 import { resolveOcAccess, getBoardRoster, getSeatHolder, isVoter, voteWeight, SEAT_LABELS, type OcSeat } from '@/lib/ocRoles'
 import { sendDecisionToSheet, sheetsConfigured } from '@/lib/googleSheets'
-import { sendOcEmail, approvedEmailHtml, approvedLegacyEmailHtml, paymentClaimUrl, COMMUNITY_FROM, COMMUNITY_EMAIL, FINANCE_EMAIL, ADMIN_EMAIL, sendOcEmailOrWarn } from '@/lib/ocEmails'
+import { sendOcEmail, approvedEmailHtml, approvedLegacyEmailHtml, applicationRejectedEmailHtml, paymentClaimUrl, COMMUNITY_FROM, COMMUNITY_EMAIL, FINANCE_EMAIL, ADMIN_EMAIL, sendOcEmailOrWarn } from '@/lib/ocEmails'
 import { OC_LAST_SEAT_COOKIE } from '@/components/oc/ocPrefs'
 import { strapiFetch } from '@/lib/strapiFetch'
 
@@ -205,6 +205,31 @@ export async function POST(request: NextRequest) {
     await sendOcEmailOrWarn('applications/vote: έγκριση αίτησης', String(app.Email).trim(), tpl.subject, tpl.html, {
       from: COMMUNITY_FROM, replyTo: COMMUNITY_EMAIL,
       cc: [FINANCE_EMAIL, ADMIN_EMAIL, COMMUNITY_EMAIL],
+    })
+  }
+
+  // Απόρριψη → και αυτός ο άνθρωπος παίρνει απάντηση.
+  //
+  // Μέχρι τις 24/12/2026 δεν έπαιρνε ΤΙΠΟΤΑ: η κατάσταση άλλαζε στο Strapi, η
+  // γραμμή μετακινιόταν στο Μητρώο και η συζήτηση τελείωνε στη σιωπή. Το είχαν
+  // και οι Ομάδες Εργασίας σωστό (joinRejectedEmail) — έλειπε μόνο εδώ, και
+  // φάνηκε μία φορά σε έναν χρόνο, γι' αυτό δεν το πρόσεξε κανείς.
+  //
+  // Κοινοποίηση: Admin και Community — ΟΧΙ Οικονομικά. Η απόρριψη δεν ανοίγει
+  // καμία οικονομική εκκρεμότητα, σε αντίθεση με την έγκριση.
+  if (finalState === 'rejected' && app.Email) {
+    const signer = await getSeatHolder('community')
+    const signerName = signer?.engName || signer?.name || 'Culture for Change — Community'
+    const tpl = applicationRejectedEmailHtml({
+      firstName: String(app.FirstName || '').trim() || 'μέλος',
+      // Η σφραγίδα παίρνει την ώρα ΤΟΥ ΓΕΓΟΝΟΤΟΣ: η απόφαση μόλις γράφτηκε
+      // παραπάνω σε αυτό το ίδιο request, οπότε εδώ το «τώρα» είναι σωστό.
+      decisionDate: (update.DecisionDate as string) || null,
+      signerName,
+    })
+    await sendOcEmailOrWarn('applications/vote: απόρριψη αίτησης', String(app.Email).trim(), tpl.subject, tpl.html, {
+      from: COMMUNITY_FROM, replyTo: COMMUNITY_EMAIL,
+      cc: [ADMIN_EMAIL, COMMUNITY_EMAIL],
     })
   }
 

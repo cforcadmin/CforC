@@ -60,7 +60,10 @@ export default function CombinedCtaSection({ variant = 'default' }: CombinedCtaS
 
   return (
     <>
-      <section className={`relative w-full overflow-hidden ${showBackgroundImage ? 'min-h-[400px]' : 'pb-12'}`}>
+      {/* id=newsletter: ο προορισμός του «/#newsletter». Τον έδειχναν ήδη
+          δύο σύνδεσμοι (lib/eventEmails.ts, components/events/RegistrationForm.tsx)
+          χωρίς να υπάρχει πουθενά — προσγειώνονταν στην κορυφή της αρχικής. */}
+      <section id="newsletter" className={`relative w-full overflow-hidden ${showBackgroundImage ? 'min-h-[400px]' : 'pb-12'}`}>
         {/* Background Image (about page variant) */}
         {showBackgroundImage && (
           <div className="absolute inset-0 z-0">

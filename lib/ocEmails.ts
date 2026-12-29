@@ -3924,6 +3924,156 @@ export function applicationExpiredEmailHtml(opts: {
 }
 
 /**
+ * Απόρριψη αιτήματος εγγραφής από το ΔΣ (ψηφοφορία ή καθολική απόφαση IT/Admin).
+ *
+ * ΔΕΝ είναι το ίδιο με το applicationExpiredEmailHtml: εκείνο αφορά αίτηση που
+ * ΕΓΚΡΙΘΗΚΕ και δεν πληρώθηκε. Αυτό αφορά αίτηση που δεν πέρασε την ψηφοφορία.
+ * Η κατάσταση «rejected» στα δεδομένα σημαίνει και τα δύο — τα ξεχωρίζει το
+ * DecisionNote, που υπάρχει μόνο στη λήξη πληρωμής (24/12/2026).
+ *
+ * Ο λόγος λέγεται ΡΗΤΑ και είναι ένας, με τα λόγια της Γεν. Γραμματέως
+ * (25/12/2026): «είμαστε ένα δίκτυο επαγγελματιών του πολιτισμού για την
+ * κοινωνική καινοτομία και με βάση αυτό τίθενται τα κριτήρια υποδοχής νέων
+ * μελών». Ένα γράμμα που λέει μόνο «δεν προχώρησε» αφήνει τον άνθρωπο να
+ * συμπληρώσει μόνος του τον χειρότερο λόγο.
+ *
+ * ΔΕΝ ΑΠΟΛΟΓΕΙΤΑΙ. Η πρώτη γραφή εξηγούσε σε τρεις παραγράφους τι ΔΕΝ είναι η
+ * απόφαση (προσόντα, εμπειρία, ποιότητα δουλειάς) και ζητούσε κατανόηση· η
+ * κρίση της Γεν. Γραμματέως ήταν «έχει πολλή ανάλυση» και «δεν είναι λίγο σαν
+ * να απολογούμαστε;». Το κριτήριο δηλώνεται θετικά και μία φορά — αυτό από
+ * μόνο του λέει ότι δεν κρίνεται η αξία της δουλειάς. Κάθε μελλοντική
+ * προσθήκη εξήγησης σε αυτό το γράμμα περνά από την ίδια ερώτηση.
+ *
+ * Από την Community, όπως η έγκριση και η λήξη: είναι η ίδια συζήτηση.
+ */
+export function applicationRejectedEmailHtml(opts: {
+  firstName: string
+  decisionDate: string | null
+  signerName?: string
+}): { subject: string; html: string } {
+  const { firstName, decisionDate } = opts
+  const signerName = opts.signerName || 'Culture for Change — Community'
+  const dateLabel = decisionDate
+    ? new Date(decisionDate).toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null
+  const examinedWhen = dateLabel ? ` στις ${dateLabel}` : ''
+  // Ο σύνδεσμος βγαίνει από το φυλαγμένο PUBLIC_SITE_URL (SITE_URL) — ποτέ
+  // localhost σε γράμμα που διαβάζεται σε άλλο μηχάνημα.
+  const newsletterUrl = `${SITE_URL}/#newsletter`
+  const html = `<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Για το αίτημα εγγραφής σου — Culture for Change</title>
+<!--[if mso]>
+<style>body,table,td,a{font-family:Arial,Helvetica,sans-serif !important;}</style>
+<![endif]-->
+<style>
+  @media only screen and (max-width:620px){
+    .px{padding-left:24px !important;padding-right:24px !important;}
+    .btn a{display:block !important;}
+    .h1{font-size:26px !important;line-height:32px !important;}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#F5F0EB;">
+<span style="display:none;font-size:1px;color:#F5F0EB;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">Το αίτημα εγγραφής σου δεν προχώρησε. Είμαστε δίκτυο επαγγελματιών του πολιτισμού για την κοινωνική καινοτομία και τα κριτήρια υποδοχής ορίζονται με βάση αυτό.</span>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#F5F0EB;">
+<tr><td align="center" style="padding:32px 12px 48px 12px;">
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #E5E7EB;">
+
+  <!-- Header -->
+  <tr>
+    <td class="px" style="background-color:#FF8B6A;padding:36px 48px 32px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:16px;letter-spacing:1.6px;color:#FFFFFF;font-weight:bold;mso-line-height-rule:exactly;">CULTURE FOR CHANGE</td>
+        </tr>
+        <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
+        <tr>
+          <td class="h1" style="font-family:Arial,Helvetica,sans-serif;font-size:30px;line-height:36px;color:#2D2D2D;font-weight:bold;mso-line-height-rule:exactly;">ΓΙΑ ΤΟ ΑΙΤΗΜΑ ΕΓΓΡΑΦΗΣ ΣΟΥ</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- Body -->
+  <tr>
+    <td class="px" style="padding:40px 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
+      <p style="margin:0 0 20px 0;">Aγαπητή/αγαπητέ ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 20px 0;">Σε ευχαριστούμε για το αίτημα εγγραφής σου στο Culture for Change. Το ΔΣ το εξέτασε${examinedWhen} και η απόφαση ήταν <strong>να μην προχωρήσει</strong>.</p>
+      <p style="margin:0 0 20px 0;">Το Culture for Change είναι ένα δίκτυο επαγγελματιών του πολιτισμού για την κοινωνική καινοτομία, και με βάση αυτό τίθενται τα κριτήρια υποδοχής νέων μελών. Η απόφαση αφορά αυτά τα κριτήρια και όχι την αξία της δουλειάς σου.</p>
+      <p style="margin:0 0 20px 0;">Αν η δουλειά σου συναντηθεί με αυτή την κατεύθυνση, μπορείς να υποβάλεις νέα αίτηση όποτε το κρίνεις — θα τη δούμε από την αρχή.</p>
+      <p style="margin:0 0 24px 0;">Οι δράσεις, τα κείμενα και αρκετές από τις εκδηλώσεις του δικτύου είναι ανοιχτές για όλες και όλους. Ο πιο απλός τρόπος να μαθαίνεις τι κάνουμε είναι το newsletter μας — ανοιχτό σε όλες και όλους, με απεγγραφή όποτε θέλεις.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr>
+          <td class="btn" align="center" bgcolor="#FF8B6A" style="background-color:#FF8B6A;border-radius:999px;">
+            <a href="${newsletterUrl}" style="display:block;padding:16px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:20px;font-weight:bold;color:#2D2D2D;text-decoration:none;border-radius:999px;mso-line-height-rule:exactly;">Γράψου στο newsletter</a>
+          </td>
+        </tr>
+        <tr><td height="24" style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>
+      </table>
+      <p style="margin:0 0 20px 0;font-size:15px;line-height:24px;color:#5A5A5A;">Σύμφωνα με τον Γενικό Κανονισμό Προστασίας Δεδομένων (GDPR), τα προσωπικά στοιχεία που μας έδωσες με την αίτησή σου διαγράφονται από τα αρχεία μας μέσα σε 30 ημέρες από την απόφαση.</p>
+    </td>
+  </tr>
+
+  <!-- Signature -->
+  <tr>
+    <td class="px" style="padding:16px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
+      <p style="margin:0 0 20px 0;">Σε ευχαριστούμε για το ενδιαφέρον σου και σου ευχόμαστε καλή συνέχεια στη δουλειά σου.</p>
+      <p style="margin:0;">Φιλικά,</p>
+    </td>
+  </tr>
+  <tr>
+    <td class="px" style="padding:16px 48px 40px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr><td height="1" style="height:1px;line-height:1px;font-size:0;background-color:#E5E7EB;">&nbsp;</td></tr>
+        <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
+        <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:24px;color:#2D2D2D;font-weight:bold;mso-line-height-rule:exactly;">${escapeHtml(signerName)}</td></tr>
+        <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#5A5A5A;mso-line-height-rule:exactly;">Secretary General<br>Community - Culture for Change</td></tr>
+        <tr><td height="6" style="height:6px;line-height:6px;font-size:0;">&nbsp;</td></tr>
+        <tr><td style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;mso-line-height-rule:exactly;"><a href="mailto:community@cultureforchange.net" style="color:#C9552F;text-decoration:underline;">community@cultureforchange.net</a></td></tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- Footer -->
+  <tr>
+    <td class="px" align="center" style="background-color:#2D2D2D;padding:32px 48px 32px 48px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#F5F0EB;font-weight:bold;mso-line-height-rule:exactly;">Join our Social Networks &amp; Get Involved!</td></tr>
+        <tr><td height="14" style="height:14px;line-height:14px;font-size:0;">&nbsp;</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:26px;color:#F5F0EB;mso-line-height-rule:exactly;">
+          <a href="https://cultureforchange.net" style="color:#FF8B6A;text-decoration:none;">Website</a>&nbsp; |&nbsp;
+          <a href="https://www.facebook.com/cultureforchange" style="color:#FF8B6A;text-decoration:none;">Facebook</a>&nbsp; |&nbsp;
+          <a href="https://www.instagram.com/cultureforchange" style="color:#FF8B6A;text-decoration:none;">Instagram</a>&nbsp; |&nbsp;
+          <a href="https://www.linkedin.com/company/cultureforchange" style="color:#FF8B6A;text-decoration:none;">LinkedIn</a>&nbsp; |&nbsp;
+          <a href="https://www.youtube.com/@cultureforchange" style="color:#FF8B6A;text-decoration:none;">YouTube</a>
+        </td></tr>
+        <tr><td height="20" style="height:20px;line-height:20px;font-size:0;">&nbsp;</td></tr>
+        <tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#A0A0A0;mso-line-height-rule:exactly;">Δίκτυο Culture for Change — Αθήνα, Ελλάδα<br>Λαμβάνεις αυτό το email επειδή υπέβαλες αίτημα εγγραφής μέλους.</td></tr>
+        <tr><td height="18" style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>
+        ${confidentialityBubbleRow('dark', 0)}
+      </table>
+    </td>
+  </tr>
+
+</table>
+
+</td></tr>
+</table>
+</body>
+</html>
+`
+  return { subject: 'Για το αίτημα εγγραφής σου — Culture for Change', html }
+}
+
+/**
  * Τελευταία ειδοποίηση πληρωμής για ΗΔΗ εγκεκριμένα μέλη που δεν πλήρωσαν.
  *
  * ΔΕΝ είναι το email έγκρισης: αυτοί το έχουν ήδη λάβει (από το community@,
