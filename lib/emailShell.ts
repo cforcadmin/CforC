@@ -29,6 +29,13 @@ export interface HouseEmailOpts {
   cta?: { href: string; label: string } | null
   /** Κλείσιμο πάνω από την υπογραφή */
   closing?: string
+  /**
+   * Ο χαιρετισμός ΑΚΡΙΒΩΣ πάνω από το όνομα. Προεπιλογή «Φιλικά,» — ό,τι
+   * έγραφε πάντα το κέλυφος, ώστε κανένα υπάρχον γράμμα να μην αλλάξει.
+   * Υπάρχει επειδή ένα γράμμα που κλείνει στον πληθυντικό θέλει «Με εκτίμηση,»:
+   * χωρίς αυτό, το κέλυφος θα άλλαζε το κείμενο του ανθρώπου που το έγραψε.
+   */
+  signOff?: string
   signerName?: string
   signerRole?: string
   signerEmail?: string
@@ -120,7 +127,7 @@ export function houseEmail(o: HouseEmailOpts): string {
   <tr>
     <td class="px" style="padding:32px 48px 0 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2D2D2D;mso-line-height-rule:exactly;">
       ${o.closing ? p(o.closing) : ''}
-      <p style="margin:0;">Φιλικά,</p>
+      <p style="margin:0;">${o.signOff || 'Φιλικά,'}</p>
     </td>
   </tr>
   <tr>
